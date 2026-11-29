@@ -123,9 +123,7 @@ fn deterministic_golden_hash_for_still_png_and_share_card() {
 
     let card = render_share_card_frame(&snap, &coat, CameraView::Side);
     let card_webp = encode_share_card_webp(&card).expect("encode_share_card_webp succeeds");
-    assert!(
-        card_webp.len() >= 12 && &card_webp[0..4] == b"RIFF" && &card_webp[8..12] == b"WEBP"
-    );
+    assert!(card_webp.len() >= 12 && &card_webp[0..4] == b"RIFF" && &card_webp[8..12] == b"WEBP");
 }
 
 #[test]
@@ -148,9 +146,7 @@ fn deterministic_breach_portrait_rendering() {
     let card = render_share_card_frame(&snap, &coat, CameraView::Breach);
     let card_webp =
         encode_share_card_webp(&card).expect("encode_share_card_webp succeeds for breach");
-    assert!(
-        card_webp.len() >= 12 && &card_webp[0..4] == b"RIFF" && &card_webp[8..12] == b"WEBP"
-    );
+    assert!(card_webp.len() >= 12 && &card_webp[0..4] == b"RIFF" && &card_webp[8..12] == b"WEBP");
 }
 
 #[test]

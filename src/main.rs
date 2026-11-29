@@ -206,8 +206,7 @@ fn render_to_directory(
 
     let gif_bytes = encode_gif(&swim_frames)?;
     let webp_bytes = encode_webp(&render_still_frame(snapshot, &coat, view))?;
-    let share_card_bytes =
-        encode_share_card_webp(&render_share_card_frame(snapshot, &coat, view))?;
+    let share_card_bytes = encode_share_card_webp(&render_share_card_frame(snapshot, &coat, view))?;
 
     let bio = TulkunBiology::from_commits(
         snapshot
@@ -221,7 +220,8 @@ fn render_to_directory(
         bio.commits
     );
     let (native_w, native_h) = view.dimensions();
-    let preview_html = encode_preview_html(&caption, native_w * EXPORT_SCALE, native_h * EXPORT_SCALE);
+    let preview_html =
+        encode_preview_html(&caption, native_w * EXPORT_SCALE, native_h * EXPORT_SCALE);
 
     fs::create_dir_all(output_dir).map_err(|e| format!("{}: {e}", output_dir.display()))?;
     let gif_path = output_dir.join("tulkun.gif");

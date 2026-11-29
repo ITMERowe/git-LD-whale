@@ -1943,8 +1943,8 @@ fn paint_breach_water_and_splash(
     // 1. Fade submerged Tulkun silhouette smoothly below the waterline (transparent ocean, no blocky fill)
     for px in 0..w {
         let xf = f64::from(px);
-        let wave_main = (xf * 0.08 + loop_turn * 2.0).sin() * 2.2
-            + (xf * 0.19 - loop_turn * 1.0).cos() * 0.9;
+        let wave_main =
+            (xf * 0.08 + loop_turn * 2.0).sin() * 2.2 + (xf * 0.19 - loop_turn * 1.0).cos() * 0.9;
         let surf_y = wy_base + wave_main.round() as i32;
 
         for py in (surf_y.max(0) as u32)..h {
@@ -2016,7 +2016,8 @@ fn paint_breach_water_and_splash(
             let fk = (k as f64 / denom) * 2.0 - 1.0;
             let jitter = smooth_noise(fk * 7.0, phase * 5.0, 91 + k as u64) * 8.0 * splash_scale;
             let dx = fk * spread;
-            let dy = -height * (1.0 - fk * fk * 0.68) - jitter + phase * phase * 20.0 * splash_scale;
+            let dy =
+                -height * (1.0 - fk * fk * 0.68) - jitter + phase * phase * 20.0 * splash_scale;
             let sx = (cx + dx).round() as i32;
             let sy = (water_y + dy).round() as i32;
             if sx >= 1 && sx < (w as i32 - 1) && sy >= 1 && sy < (h as i32 - 1) {
