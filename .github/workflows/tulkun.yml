@@ -7,6 +7,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - "src/**"
+      - "action.yml"
+      - "Cargo.toml"
 
 permissions:
   contents: write

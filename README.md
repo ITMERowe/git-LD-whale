@@ -22,7 +22,7 @@ A procedural pixel-art **Tulkun** leviathan for your GitHub profile `README.md` 
 </p>
 ```
 
-**2.** Create `.github/workflows/tulkun.yml` in the same repository (the action pushes `tulkun.gif`, `tulkun.png`, and `share-card.png` to an orphan `output` branch automatically so daily updates never bloat your `main` commit history):
+**2.** Create `.github/workflows/tulkun.yml` in the same repository (the action pushes `tulkun.gif`, `tulkun.webp`, and `share-card.webp` to an orphan `output` branch automatically so daily updates never bloat your `main` commit history):
 
 ```yaml
 name: Update Tulkun
@@ -60,11 +60,11 @@ jobs:
 
 ## Share "Your Tulkun This Year" & Compare With Friends
 
-Every workflow run automatically generates a `1280×640` social card at **`tulkun/share-card.png`** on your `output` branch showing your current stage (`1.CALF` $\rightarrow$ `5.BULL`), contribution count, and language palette, ready to post on X, LinkedIn, or Discord when the **January 1st reset** begins or when your whale reaches **Stage 5: Adult Bull**:
+Every workflow run automatically generates a `1280×640` lossless WebP social card at **`tulkun/share-card.webp`** on your `output` branch showing your current stage (`1.CALF` $\rightarrow$ `5.BULL`), contribution count, and language palette, ready to post on X, LinkedIn, or Discord when the **January 1st reset** begins or when your whale reaches **Stage 5: Adult Bull**:
 
 <p align="center">
   <a href="https://github.com/PramudithaN/git-tulkun">
-    <img src="https://raw.githubusercontent.com/PramudithaN/git-tulkun/output/tulkun/share-card.png?v=10" width="640" alt="Your Tulkun This Year Share Card (1280x640)" />
+    <img src="https://raw.githubusercontent.com/PramudithaN/git-tulkun/output/tulkun/share-card.webp?v=10" width="640" alt="Your Tulkun This Year Share Card (1280x640)" />
   </a>
 </p>
 
@@ -79,11 +79,11 @@ By default (`window: annual`), your Tulkun resets to a **Stage 1 Baby Calf** on 
 
 | Stage | Contributions (`annual` or `rolling`) | Live 15 FPS Animation | Anatomical Changes Unlocked |
 | :--- | :---: | :---: | :--- |
-| **Stage 1**<br/>**Baby Calf** | **`0 – 149`**<br/>contributions | <img src="docs/stage1-calf/tulkun.gif?v=9" width="320" alt="Stage 1 Baby Calf" /> | Defined from `0` contributions upward. Compact `64px` spine, blunt teal-blue snout with a flat oval sensor dimple, light cream dorsal swirl patches, bright cream belly, and stubby fins with pale cream tail flukes. |
-| **Stage 2**<br/>**Yearling Calf** | **`150 – 499`**<br/>contributions | <img src="docs/stage2-yearling/tulkun.gif?v=9" width="320" alt="Stage 2 Yearling Calf" /> | Spine lengthens (`95px`) and slims down; *kuru* neural whips sprout behind the anterior opercular flippers while tail flukes begin darkening at the base. |
-| **Stage 3**<br/>**Adolescent** | **`500 – 1,199`**<br/>contributions | <img src="docs/stage3-adolescent/tulkun.gif?v=9" width="320" alt="Stage 3 Adolescent" /> | Sensor crest rises and slopes forward; all 6 pectoral and ventral flippers elongate with crisp white leading edges, and secondary pelvic accessory paddles widen under the tail stock. |
-| **Stage 4**<br/>**Mature Tulkun** | **`1,200 – 2,499`**<br/>contributions | <img src="docs/stage4-female/tulkun.gif?v=9" width="320" alt="Stage 4 Mature Tulkun" /> | Dark charcoal carapace armor replaces the pale calf dorsal patches; forward-jutting sloped maroon sensor crest with an olive-gold front tip, 5 sharp sawtooth jaw triangles, and segmented cerulean tail pleats. |
-| **Stage 5**<br/>**Adult Male Bull** | **`2,500+`**<br/>contributions | <img src="docs/stage5-bull/tulkun.gif?v=9" width="320" alt="Stage 5 Adult Male Bull" /> | Maximum `186px` leviathan length and full scythe-wing span; towering vertical hooked hammer-crest with concave rear overhang, 6 serrated jaw triangles, and white carapace battle-scars. |
+| **Stage 1**<br/>**Baby Calf** | **`0 – 149`**<br/>contributions | <img src="docs/showcase/stage1-calf/tulkun.gif?v=9" width="320" alt="Stage 1 Baby Calf" /> | Defined from `0` contributions upward. Compact `64px` spine, blunt teal-blue snout with a flat oval sensor dimple, light cream dorsal swirl patches, bright cream belly, and stubby fins with pale cream tail flukes. |
+| **Stage 2**<br/>**Yearling Calf** | **`150 – 499`**<br/>contributions | <img src="docs/showcase/stage2-yearling/tulkun.gif?v=9" width="320" alt="Stage 2 Yearling Calf" /> | Spine lengthens (`95px`) and slims down; *kuru* neural whips sprout behind the anterior opercular flippers while tail flukes begin darkening at the base. |
+| **Stage 3**<br/>**Adolescent** | **`500 – 1,199`**<br/>contributions | <img src="docs/showcase/stage3-adolescent/tulkun.gif?v=9" width="320" alt="Stage 3 Adolescent" /> | Sensor crest rises and slopes forward; all 6 pectoral and ventral flippers elongate with crisp white leading edges, and secondary pelvic accessory paddles widen under the tail stock. |
+| **Stage 4**<br/>**Mature Tulkun** | **`1,200 – 2,499`**<br/>contributions | <img src="docs/showcase/stage4-female/tulkun.gif?v=9" width="320" alt="Stage 4 Mature Tulkun" /> | Dark charcoal carapace armor replaces the pale calf dorsal patches; forward-jutting sloped maroon sensor crest with an olive-gold front tip, 5 sharp sawtooth jaw triangles, and segmented cerulean tail pleats. |
+| **Stage 5**<br/>**Adult Male Bull** | **`2,500+`**<br/>contributions | <img src="docs/showcase/stage5-bull/tulkun.gif?v=9" width="320" alt="Stage 5 Adult Male Bull" /> | Maximum `186px` leviathan length and full scythe-wing span; towering vertical hooked hammer-crest with concave rear overhang, 6 serrated jaw triangles, and white carapace battle-scars. |
 
 ---
 
@@ -93,10 +93,10 @@ You can render your Tulkun from **4 camera angles** using the `view` input (`sid
 
 | Camera Mode | Live Animated Preview | Description |
 | :--- | :---: | :--- |
-| **`view: side`**<br/>*(Default)* | <img src="docs/stage5-bull/tulkun.gif?v=9" width="360" alt="Side Profile Swim" /> | **Lateral Side Swim**: Displays the hooked hammer-crest, serrated jaw war-stripes, looping *kuru* whip, and full vertical S-wave tail strokes. |
-| **`view: dive`** | <img src="docs/view-dive/tulkun.gif?v=9" width="360" alt="3/4 Dynamic Dive" /> | **3/4 Dynamic Dive**: Displays the arched dorsal carapace, split crimson-lined lateral head scoop, and sweeping foreground scythe flipper. |
-| **`view: top`** | <img src="docs/view-top/tulkun.gif?v=9" width="360" alt="Top-Down Dorsal Swim" /> | **Dorsal Top-Down Swim**: Displays the full 10-limb wingspan (opercular fins, primary scythe wings, trailing *kuru* whips, pelvic paddles, and forked caudal flukes). |
-| **`view: breach`** | <img src="docs/view-breach/tulkun.gif" width="220" alt="Portrait Breaching Loop" /> | **Portrait Breaching Loop (`480×600`)**: Surges out of layered ocean wave ribbons, arches over the apex with hydrodynamic scythe-wing sweep and crimson jaw scoop, and dives back in with stage-scaled jump height and frothy splash plumes (gentle surface hops for calves up to towering leaps for Adult Bulls). |
+| **`view: side`**<br/>*(Default)* | <img src="docs/showcase/stage5-bull/tulkun.gif?v=9" width="360" alt="Side Profile Swim" /> | **Lateral Side Swim**: Displays the hooked hammer-crest, serrated jaw war-stripes, looping *kuru* whip, and full vertical S-wave tail strokes. |
+| **`view: dive`** | <img src="docs/showcase/view-dive/tulkun.gif?v=9" width="360" alt="3/4 Dynamic Dive" /> | **3/4 Dynamic Dive**: Displays the arched dorsal carapace, split crimson-lined lateral head scoop, and sweeping foreground scythe flipper. |
+| **`view: top`** | <img src="docs/showcase/view-top/tulkun.gif?v=9" width="360" alt="Top-Down Dorsal Swim" /> | **Dorsal Top-Down Swim**: Displays the full 10-limb wingspan (opercular fins, primary scythe wings, trailing *kuru* whips, pelvic paddles, and forked caudal flukes). |
+| **`view: breach`** | <img src="docs/showcase/view-breach/tulkun.gif" width="220" alt="Portrait Breaching Loop" /> | **Portrait Breaching Loop (`480×600`)**: Surges out of layered ocean wave ribbons, arches over the apex with hydrodynamic scythe-wing sweep and crimson jaw scoop, and dives back in with stage-scaled jump height and frothy splash plumes (gentle surface hops for calves up to towering leaps for Adult Bulls). |
 
 ### Stage-Scaled Breaching Physics (`view: breach`)
 
@@ -104,7 +104,7 @@ Breaching power scales with your contribution growth (`breach_power = growth^1.1
 
 | Stage 1: Baby Calf (`50` contributions) | Stage 5: Adult Bull (`2,800` contributions) |
 | :---: | :---: |
-| <img src="docs/view-breach-calf/tulkun.gif" width="210" alt="Stage 1 Baby Calf Breach" /> | <img src="docs/view-breach/tulkun.gif" width="210" alt="Stage 5 Adult Bull Breach" /> |
+| <img src="docs/showcase/view-breach-calf/tulkun.gif" width="210" alt="Stage 1 Baby Calf Breach" /> | <img src="docs/showcase/view-breach/tulkun.gif" width="210" alt="Stage 5 Adult Bull Breach" /> |
 
 | Stage | Contributions (`annual` or `rolling`) | Apex Jump Height | Horizontal Leap Span | Dive Depth | Splash Scale |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -135,7 +135,7 @@ For portrait `view: breach` embeds (`480×600`), `width="280"` keeps the vertica
      - **Tertiary Language (`#3`)**: Tints the sensor crest tip highlights.
    - Set `canon: "true"` (or `--canon` on the CLI) for canonical deep-ocean colors:
      <p align="center">
-       <img src="docs/canon-bull/tulkun.gif?v=9" width="420" alt="Canon Tulkun Palette" />
+       <img src="docs/showcase/canon-bull/tulkun.gif?v=9" width="420" alt="Canon Tulkun Palette" />
      </p>
 
 2. **3D Cylindrical Normal Lighting and `4x4` Ordered Bayer Dithering (`src/render.rs`)**:
@@ -156,7 +156,7 @@ For portrait `view: breach` embeds (`480×600`), `width="280"` keeps the vertica
 | `view` | `side` | Camera perspective: `side` (Lateral Side Swim), `dive` (3/4 Dynamic Dive), `top` (Dorsal Top-Down), or `breach` (`480×600` Portrait Jump-Rotate-Dive Loop; CLI alias `jump`). |
 | `window` | `annual` | Contribution window: `annual` (resets every January 1st) or `rolling` (trailing 365 days). |
 | `canon` | `"false"` | Set to `"true"` to use canonical Tulkun colors instead of GitHub language colors. |
-| `output-dir` | `tulkun` | Output directory for `tulkun.gif`, `tulkun.png`, and `share-card.png`. |
+| `output-dir` | `tulkun` | Output directory for `tulkun.gif`, `tulkun.webp`, and `share-card.webp`. |
 | `commit` | `"true"` | Set to `"true"` to automatically commit and push the generated images. |
 | `branch` | `output` | Target branch when `commit: "true"` (uses an orphan `output` branch by default so daily updates never bloat your `main` history). |
 | `token` | `${{ github.token }}` | GitHub token for reading public data and pushing to the target branch. |
@@ -174,7 +174,7 @@ cargo install --git https://github.com/PramudithaN/git-tulkun
 # 1. Collect a live GitHub account snapshot (supports --window annual or --window rolling)
 git-tulkun collect <GITHUB_USERNAME> --window annual --output snapshot.json
 
-# 2. Render tulkun.gif, tulkun.png, share-card.png (1280x640), and preview.html
+# 2. Render tulkun.gif, tulkun.webp, share-card.webp (1280x640), and preview.html
 git-tulkun render snapshot.json --output-dir tulkun --view side
 
 # 3. Demo mode (preview any contribution count without GitHub authentication)

@@ -55,8 +55,9 @@ Demo mode is the fastest way to check visual changes. Open the generated `previe
 | `src/output.rs` | GIF, PNG, and HTML preview encoders |
 | `src/main.rs` | CLI entrypoint (`collect`, `render`, `demo`) |
 | `action.yml` | Composite GitHub Action |
-| `docs/` | Pre-rendered showcase GIFs for all stages and camera views |
-| `tulkun/` | Live rendered output for the repository owner |
+| `docs/` | GitHub Pages web generator (`index.html`) and favicons |
+| `docs/showcase/` | Pre-rendered showcase GIFs for all stages and camera views |
+| `tulkun/` *(gitignored)* | Local rendered output directory (live output is published to the `output` branch) |
 
 ## Making Changes
 
@@ -83,7 +84,7 @@ If you touch rendering code (`render.rs`, `coat.rs`, `output.rs`):
 - Verify the output looks good on both **light and dark** GitHub themes.
 - Include before/after GIFs or screenshots in your pull request.
 
-If your change alters the showcase visuals, regenerate the relevant files in `docs/`.
+If your change alters the showcase visuals, regenerate the relevant files in `docs/showcase/`.
 
 ### Growth stage thresholds
 

@@ -3,7 +3,7 @@ use git_tulkun::coat::{parse_hex_color, TulkunCoat};
 use git_tulkun::history::{
     summarize_calendar_window, AccountSnapshot, ContributionDay, ContributionWindow, LanguageShare,
 };
-use git_tulkun::output::{encode_gif, encode_png, encode_share_card_png};
+use git_tulkun::output::{encode_gif, encode_share_card_webp, encode_webp};
 use git_tulkun::render::{
     render_share_card_frame, render_still_frame, render_swim_frame, CameraView, TulkunBiology,
 };
@@ -108,9 +108,10 @@ fn deterministic_golden_hash_for_still_png_and_share_card() {
     let frame_b = render_still_frame(&snap, &coat, CameraView::Side);
     assert_eq!(frame_a, frame_b);
 
-    let png_a = encode_png(&frame_a).expect("encode_png succeeds");
-    let png_b = encode_png(&frame_b).expect("encode_png succeeds");
-    assert_eq!(fnv1a_64(&png_a), fnv1a_64(&png_b));
+    let webp_a = encode_webp(&frame_a).expect("encode_webp succeeds");
+    let webp_b = encode_webp(&frame_b).expect("encode_webp succeeds");
+    assert_eq!(fnv1a_64(&webp_a), fnv1a_64(&webp_b));
+    assert!(webp_a.len() >= 12 && &webp_a[0..4] == b"RIFF" && &webp_a[8..12] == b"WEBP");
     let rgba_hash = fnv1a_64(frame_a.as_rgba_bytes());
     println!("GOLDEN_RGBA_HASH=0x{rgba_hash:016x}");
     assert_eq!(rgba_hash, fnv1a_64(frame_b.as_rgba_bytes()));
@@ -121,8 +122,10 @@ fn deterministic_golden_hash_for_still_png_and_share_card() {
     assert!(gif_bytes.starts_with(b"GIF89a"));
 
     let card = render_share_card_frame(&snap, &coat, CameraView::Side);
-    let card_png = encode_share_card_png(&card).expect("encode_share_card_png succeeds");
-    assert!(card_png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    let card_webp = encode_share_card_webp(&card).expect("encode_share_card_webp succeeds");
+    assert!(
+        card_webp.len() >= 12 && &card_webp[0..4] == b"RIFF" && &card_webp[8..12] == b"WEBP"
+    );
 }
 
 #[test]
@@ -143,8 +146,11 @@ fn deterministic_breach_portrait_rendering() {
     assert!(gif_bytes.starts_with(b"GIF89a"));
 
     let card = render_share_card_frame(&snap, &coat, CameraView::Breach);
-    let card_png = encode_share_card_png(&card).expect("encode_share_card_png succeeds for breach");
-    assert!(card_png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    let card_webp =
+        encode_share_card_webp(&card).expect("encode_share_card_webp succeeds for breach");
+    assert!(
+        card_webp.len() >= 12 && &card_webp[0..4] == b"RIFF" && &card_webp[8..12] == b"WEBP"
+    );
 }
 
 #[test]
