@@ -468,7 +468,8 @@ pub fn render_swim_frame(
             let mut painted = false;
             for (kind, blade) in side_blades.iter().filter(|(_, b)| b.z > 0) {
                 if let Some(bh) = sample_curved_blade(blade, sx, sy) {
-                    rgba_pixels[p_idx] = shade_side_blade(*kind, &bh, is_calf, coat, px as u32, py as u32);
+                    rgba_pixels[p_idx] =
+                        shade_side_blade(*kind, &bh, is_calf, coat, px as u32, py as u32);
                     painted = true;
                     break;
                 }
@@ -516,8 +517,7 @@ pub fn render_swim_frame(
                         let p = smooth_noise(b.u * 9.5, b.ny * 4.2, 42);
                         if b.ny > 0.16
                             || (b.u > 0.03
-                                && (p > 0.51
-                                    || (b.u * 19.0 - b.ny * 3.5 + p * 2.2).sin() > 0.68))
+                                && (p > 0.51 || (b.u * 19.0 - b.ny * 3.5 + p * 2.2).sin() > 0.68))
                         {
                             ramp = &coat.cream;
                             br = 0.52 + 0.40 * (1.0 - b.ny.abs());
@@ -579,7 +579,8 @@ pub fn render_swim_frame(
             let mut painted_bg = false;
             for (kind, blade) in side_blades.iter().filter(|(_, b)| b.z < 0) {
                 if let Some(bh) = sample_curved_blade(blade, sx, sy) {
-                    rgba_pixels[p_idx] = shade_side_blade(*kind, &bh, is_calf, coat, px as u32, py as u32);
+                    rgba_pixels[p_idx] =
+                        shade_side_blade(*kind, &bh, is_calf, coat, px as u32, py as u32);
                     painted_bg = true;
                     break;
                 }
@@ -829,7 +830,12 @@ fn shade_side_blade(
             } else if hit.norm_lat > 0.50 {
                 choose_shade(&coat.armor, 0.20, px, py)
             } else {
-                choose_shade(&coat.crest_core, 0.24 + 0.40 * (1.0 - hit.norm_lat.abs()), px, py)
+                choose_shade(
+                    &coat.crest_core,
+                    0.24 + 0.40 * (1.0 - hit.norm_lat.abs()),
+                    px,
+                    py,
+                )
             }
         }
         PartKind::Kuru => choose_shade(&coat.belly, 0.52, px, py),
@@ -1657,7 +1663,6 @@ fn render_breach_frame(
         rgba_pixels,
     }
 }
-
 /// Smooth C-infinity closed loop path for a realistic whale/Tulkun breach:
 /// - `phase in [0, 1)` wraps seamlessly (`P(0) == P(1)`).
 /// - Wide, natural ballistic arc whose jump height, leap width, and dive depth scale by `breach_power`
@@ -2217,10 +2222,8 @@ fn cubic_bezier_2d(
     let mt = 1.0 - t;
     let mt2 = mt * mt;
     let t2 = t * t;
-    let x =
-        mt2 * mt * p0.0 + 3.0 * mt2 * t * p1.0 + 3.0 * mt * t2 * p2.0 + t2 * t * p3.0;
-    let y =
-        mt2 * mt * p0.1 + 3.0 * mt2 * t * p1.1 + 3.0 * mt * t2 * p2.1 + t2 * t * p3.1;
+    let x = mt2 * mt * p0.0 + 3.0 * mt2 * t * p1.0 + 3.0 * mt * t2 * p2.0 + t2 * t * p3.0;
+    let y = mt2 * mt * p0.1 + 3.0 * mt2 * t * p1.1 + 3.0 * mt * t2 * p2.1 + t2 * t * p3.1;
     (x, y)
 }
 
@@ -2254,9 +2257,7 @@ fn spine_frame_at(spine: &[SpineNode], u_target: f64) -> (f64, f64, f64, f64, f6
     let len = dx.hypot(dy).max(1.0);
     let tx = dx / len;
     let ty = dy / len;
-    (
-        last.x, last.y, last.r, last.r_top, last.r_bot, tx, ty, -ty,
-    )
+    (last.x, last.y, last.r, last.r_top, last.r_bot, tx, ty, -ty)
 }
 
 fn leaf_half_profile(s: f64, base_r: f64, peak_r: f64, peak_s: f64, stalk_end: f64) -> f64 {
@@ -2633,8 +2634,7 @@ struct TopScene {
 }
 
 fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
-    let phase =
-        (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
+    let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let bl = bio.body_len * sc;
     let mr = bio.max_radius * sc;
     let mut spine = Vec::with_capacity(39);
@@ -2738,8 +2738,8 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
                 let t = k as f64 / 8.0;
                 let (bx, by, br, _, _, btx, _, bnx) = spine_frame_at(&spine, 0.24 + t * 0.44);
                 let bny = btx;
-                let flare =
-                    mr * (0.28 + 0.18 * (t * PI).sin()) + (phase - t * 2.5).sin() * mr * 0.08 * side;
+                let flare = mr * (0.28 + 0.18 * (t * PI).sin())
+                    + (phase - t * 2.5).sin() * mr * 0.08 * side;
                 pts.push(pt_node(
                     bx + bnx * side * (br + flare),
                     by + bny * side * (br + flare),
@@ -2774,9 +2774,18 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
         let d_tip = dir_vec(side * 30.0_f64.to_radians());
         let fluke_len = mr * lerp(2.15, 2.75, stub);
         tail_blades.push(build_curved_blade(
-            (fx_f + fnx_f * side * mr * 0.08, fy_f + fny_f * side * mr * 0.08),
-            (fx_f + d_root.0 * fluke_len * 0.30, fy_f + d_root.1 * fluke_len * 0.30),
-            (fx_f + d_mid.0 * fluke_len * 0.68, fy_f + d_mid.1 * fluke_len * 0.68),
+            (
+                fx_f + fnx_f * side * mr * 0.08,
+                fy_f + fny_f * side * mr * 0.08,
+            ),
+            (
+                fx_f + d_root.0 * fluke_len * 0.30,
+                fy_f + d_root.1 * fluke_len * 0.30,
+            ),
+            (
+                fx_f + d_mid.0 * fluke_len * 0.68,
+                fy_f + d_mid.1 * fluke_len * 0.68,
+            ),
             (fx_f + d_tip.0 * fluke_len, fy_f + d_tip.1 * fluke_len),
             |s| {
                 leaf_half_profile(s, mr * 0.14, mr * lerp(0.36, 0.44, stub), 0.52, 0.22)
@@ -2927,8 +2936,7 @@ fn render_top_frame(
             let mut head_col = None;
 
             if g.crest_flare <= 0.18 || bio.maturity < 0.35 {
-                let nd = ((fwd - g.mr * 0.08) / (g.mr * 0.55))
-                    .hypot(lat / (g.mr * 0.52));
+                let nd = ((fwd - g.mr * 0.08) / (g.mr * 0.55)).hypot(lat / (g.mr * 0.52));
                 if nd <= 1.0 && fwd >= -g.mr * 0.10 {
                     let spotted = smooth_noise(fwd * 0.22 + 3.0, lat * 0.22, 41) > 0.56;
                     let ramp = if spotted { &coat.cream } else { &coat.belly };
@@ -2940,7 +2948,8 @@ fn render_top_frame(
                 if nd <= 1.0 && fwd >= -g.mr * 0.10 {
                     let stripe = smooth_band(ncf + g.nose_r * 0.05, ncf - g.nose_r * 0.85, fwd)
                         > 0.50
-                        && (lat * 3.8 + smooth_noise(f64::from(px) * 0.4, f64::from(py) * 0.4, 7) * 1.2)
+                        && (lat * 3.8
+                            + smooth_noise(f64::from(px) * 0.4, f64::from(py) * 0.4, 7) * 1.2)
                             .sin()
                             > 0.35;
                     head_col = Some(if stripe {
@@ -2985,9 +2994,8 @@ fn render_top_frame(
                         } else if cm > 0.52 {
                             head_col = Some(choose_shade(&coat.armor, 0.20 + 0.22 * fg, px, py));
                         } else {
-                            let lat_b =
-                                ((lat - g.mr * 0.48) / (g.half_w - g.mr * 0.48).max(1.0))
-                                    .clamp(0.0, 1.0);
+                            let lat_b = ((lat - g.mr * 0.48) / (g.half_w - g.mr * 0.48).max(1.0))
+                                .clamp(0.0, 1.0);
                             head_col = Some(choose_shade(
                                 &coat.crest_core,
                                 0.26 + 0.46 * lat_b + 0.20 * fg - cm * 0.22,
@@ -3012,8 +3020,8 @@ fn render_top_frame(
                     if b.dist > b.active_r - 1.0 && b.active_r > 2.0 {
                         br *= 0.68;
                     }
-                    let spotted = p > 0.57
-                        || (b.u * 22.0 - b.lat_frac.abs() * 3.8 + p * 2.4).sin() > 0.72;
+                    let spotted =
+                        p > 0.57 || (b.u * 22.0 - b.lat_frac.abs() * 3.8 + p * 2.4).sin() > 0.72;
                     let ramp = if spotted { &coat.cream } else { &coat.belly };
                     rgba_pixels[p_idx] = choose_shade(ramp, br, px, py);
                     continue;
@@ -3191,8 +3199,7 @@ struct DiveScene {
 }
 
 fn build_dive_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> DiveScene {
-    let phase =
-        (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
+    let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let bl = bio.body_len * sc;
     let mr = bio.max_radius * sc;
     let stub = ((bio.fin_stubbiness - 0.52) / 0.64).clamp(0.0, 1.0);
@@ -3328,7 +3335,10 @@ fn build_dive_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> DiveScene
     if bio.kuru_scale > 0.05 {
         let (kx, ky, _, _, krb, ktx, kty, knx) = spine_frame_at(&spine, 0.52);
         let (kvx, kvy) = (-knx, -ktx);
-        let kp0 = (ox + otx * 2.0 + ovx * orb * 0.78, oy + oty * 2.0 + ovy * orb * 0.78);
+        let kp0 = (
+            ox + otx * 2.0 + ovx * orb * 0.78,
+            oy + oty * 2.0 + ovy * orb * 0.78,
+        );
         let kp1 = (
             lerp(kp0.0, kx, 0.40) + kvx * (mr * 0.82 * bio.kuru_scale + aux_flap * 0.5),
             lerp(kp0.1, ky, 0.40) + kvy * (mr * 0.82 * bio.kuru_scale + aux_flap * 0.5),
@@ -3337,7 +3347,10 @@ fn build_dive_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> DiveScene
             lerp(kp0.0, kx, 0.75) + kvx * (mr * 0.58 * bio.kuru_scale + aux_flap * 0.3),
             lerp(kp0.1, ky, 0.75) + kvy * (mr * 0.58 * bio.kuru_scale + aux_flap * 0.3),
         );
-        let kp3 = (kx + kvx * krb * 0.82 + ktx * 2.0, ky + kvy * krb * 0.82 + kty * 2.0);
+        let kp3 = (
+            kx + kvx * krb * 0.82 + ktx * 2.0,
+            ky + kvy * krb * 0.82 + kty * 2.0,
+        );
         for k in 0..=14 {
             let t = k as f64 / 14.0;
             let (px, py) = cubic_bezier_2d(kp0, kp1, kp2, kp3, t);
@@ -3505,7 +3518,11 @@ fn render_dive_frame(
             if let Some(wh) = sample_curved_blade(&g.near_wing, sx, sy) {
                 let is_trim = wh.norm_lat > 0.22 || wh.norm_lat < -0.58 || wh.s > 0.72;
                 let ramp = if is_calf {
-                    if is_trim { &coat.cream } else { &coat.belly }
+                    if is_trim {
+                        &coat.cream
+                    } else {
+                        &coat.belly
+                    }
                 } else if is_trim {
                     &coat.cream
                 } else {
@@ -3709,4 +3726,3 @@ fn render_dive_frame(
         rgba_pixels,
     }
 }
-
