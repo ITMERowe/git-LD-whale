@@ -1451,8 +1451,8 @@ fn render_breach_frame(
                         };
                     }
                     if !is_ventral && b.u > 0.18 {
-                        let swirl = (b.u * 34.0 - b.ny * 5.0).sin()
-                            + 0.5 * (b.u * 19.0 + b.ny * 7.0).cos();
+                        let swirl =
+                            (b.u * 34.0 - b.ny * 5.0).sin() + 0.5 * (b.u * 19.0 + b.ny * 7.0).cos();
                         let threshold = lerp(0.15, 1.18, bio.maturity);
                         if swirl > threshold {
                             ramp = &coat.cream;
@@ -1826,7 +1826,12 @@ fn build_breach_pose(
             z: 2,
             kind: PartKind::CrimsonScoop,
             pts: vec![
-                pt_node(j_pt.x + jnx * 1.5, j_pt.y + jny * 1.5, max_radius * 0.22, 0.0),
+                pt_node(
+                    j_pt.x + jnx * 1.5,
+                    j_pt.y + jny * 1.5,
+                    max_radius * 0.22,
+                    0.0,
+                ),
                 pt_node(
                     j_pt.x + jtx * j_len * 0.35 + jnx * (j_len * 0.65),
                     j_pt.y + jty * j_len * 0.35 + jny * (j_len * 0.65),
