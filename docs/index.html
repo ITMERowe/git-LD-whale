@@ -36,10 +36,10 @@
         <div class="flex items-center gap-2.5">
           <img src="favicon.png" alt="git-tulkun logo" class="w-9 h-9 rounded-xl shadow-md border border-[#30363d] bg-[#161b22] object-contain p-0.5" />
           <h1 class="text-2xl font-bold tracking-tight text-white">git-tulkun</h1>
-          <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-[#1f6feb]/20 text-[#58a6ff] border border-[#1f6feb]/40">v1.1</span>
+          <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-[#1f6feb]/20 text-[#58a6ff] border border-[#1f6feb]/40">v1.3</span>
         </div>
         <p class="text-sm text-[#8b949e] mt-1">
-          Enter your GitHub username to preview your procedural pixel-art Tulkun, compare with a friend, or copy the setup snippets.
+          Enter your GitHub username to review all 4 camera views (Side, Dive, Top, Breach), compare with a friend, or copy setup snippets.
         </p>
       </div>
       <div class="flex items-center gap-2.5">
@@ -52,22 +52,75 @@
       </div>
     </header>
 
-    <!-- Controls Bar (2 Clean Columns: GitHub Username & Compare With a Friend) -->
-    <section class="card p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div>
-        <label class="text-xs font-semibold text-[#8b949e] block mb-1.5">GitHub Username</label>
-        <div class="flex gap-2">
-          <input id="userInput" type="text" value="" placeholder="Enter GitHub username (e.g. torvalds)" class="w-full rounded-lg bg-[#0d1117] border border-[#30363d] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#58a6ff]" />
-          <button id="fetchUserBtn" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#1f6feb] text-white hover:bg-[#388bfd] transition whitespace-nowrap">Load Avatar</button>
+    <!-- Controls Bar (GitHub Username & Compare With a Friend + View Selector) -->
+    <section class="card p-4 space-y-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-xs font-semibold text-[#8b949e] block mb-1.5">GitHub Username</label>
+          <div class="flex gap-2">
+            <input id="userInput" type="text" value="" placeholder="Enter GitHub username (e.g. torvalds)" class="w-full rounded-lg bg-[#0d1117] border border-[#30363d] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#58a6ff]" />
+            <button id="fetchUserBtn" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#1f6feb] text-white hover:bg-[#388bfd] transition whitespace-nowrap">Load Avatar</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-[#8b949e] block mb-1.5">Compare With a Friend (Optional)</label>
+          <div class="flex gap-2">
+            <input id="friendInput" type="text" placeholder="Friend's GitHub username" class="w-full rounded-lg bg-[#0d1117] border border-[#30363d] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#58a6ff]" />
+            <button id="compareBtn" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#21262d] border border-[#30363d] text-white hover:bg-[#30363d] transition whitespace-nowrap">Compare</button>
+          </div>
         </div>
       </div>
 
-      <div>
-        <label class="text-xs font-semibold text-[#8b949e] block mb-1.5">Compare With a Friend (Optional)</label>
-        <div class="flex gap-2">
-          <input id="friendInput" type="text" placeholder="Friend's GitHub username" class="w-full rounded-lg bg-[#0d1117] border border-[#30363d] px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#58a6ff]" />
-          <button id="compareBtn" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#21262d] border border-[#30363d] text-white hover:bg-[#30363d] transition whitespace-nowrap">Compare</button>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#30363d]/70">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-semibold text-[#8b949e] mr-1">Camera View:</span>
+          <button type="button" data-view="side" class="view-btn px-3 py-1 rounded-md text-xs font-semibold bg-[#1f6feb] text-white transition">Side</button>
+          <button type="button" data-view="dive" class="view-btn px-3 py-1 rounded-md text-xs font-semibold bg-[#21262d] border border-[#30363d] text-[#c9d1d9] hover:bg-[#30363d] transition">Dive</button>
+          <button type="button" data-view="top" class="view-btn px-3 py-1 rounded-md text-xs font-semibold bg-[#21262d] border border-[#30363d] text-[#c9d1d9] hover:bg-[#30363d] transition">Top</button>
+          <button type="button" data-view="breach" class="view-btn px-3 py-1 rounded-md text-xs font-semibold bg-[#21262d] border border-[#30363d] text-[#c9d1d9] hover:bg-[#30363d] transition">Breach (Portrait)</button>
         </div>
+        <span class="text-[11px] text-[#8b949e]">Click any view below to focus &amp; update workflow YAML</span>
+      </div>
+    </section>
+
+    <!-- All 4 Camera Views Live Review Grid -->
+    <section class="card p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="font-semibold text-white">All 4 Camera Views · Live Preview</span>
+        <span id="allViewsMeta" class="text-[#8b949e] font-mono">Side · Dive · Top · Breach</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <button type="button" data-view="side" class="view-card text-left rounded-xl bg-[#0d1117] border-2 border-[#1f6feb] p-2.5 hover:border-[#58a6ff] transition">
+          <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
+            <span class="font-semibold text-white">view: side</span>
+            <span class="text-[#8b949e]">320×140</span>
+          </div>
+          <canvas id="miniSide" width="320" height="140" class="w-full h-auto block"></canvas>
+        </button>
+        <button type="button" data-view="dive" class="view-card text-left rounded-xl bg-[#0d1117] border border-[#30363d] p-2.5 hover:border-[#58a6ff] transition">
+          <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
+            <span class="font-semibold text-white">view: dive</span>
+            <span class="text-[#8b949e]">320×140</span>
+          </div>
+          <canvas id="miniDive" width="320" height="140" class="w-full h-auto block"></canvas>
+        </button>
+        <button type="button" data-view="top" class="view-card text-left rounded-xl bg-[#0d1117] border border-[#30363d] p-2.5 hover:border-[#58a6ff] transition">
+          <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
+            <span class="font-semibold text-white">view: top</span>
+            <span class="text-[#8b949e]">320×140</span>
+          </div>
+          <canvas id="miniTop" width="320" height="140" class="w-full h-auto block"></canvas>
+        </button>
+        <button type="button" data-view="breach" class="view-card text-left rounded-xl bg-[#0d1117] border border-[#30363d] p-2.5 hover:border-[#58a6ff] transition">
+          <div class="flex items-center justify-between text-[11px] font-mono mb-1.5">
+            <span class="font-semibold text-white">view: breach</span>
+            <span class="text-[#8b949e]">240×300</span>
+          </div>
+          <div class="flex justify-center">
+            <canvas id="miniBreach" width="240" height="300" class="h-[118px] w-auto block"></canvas>
+          </div>
+        </button>
       </div>
     </section>
 
@@ -358,8 +411,8 @@
       }
     }
 
-    // Renders into a 320x140 native pixel buffer, then integer-upscales 4x to 1280x560 so every pixel and HUD glyph is razor-sharp
-    function renderTulkunHiRes(canvas, commits, coat, phase) {
+    // Renders into a 320x140 native pixel buffer for Side view
+    function renderSideBuffer(commits, coat, phase) {
       const W = NATIVE_W, H = NATIVE_H;
       const nativeBuf = new Uint8ClampedArray(W * H * 4);
 
@@ -572,7 +625,11 @@
         }
       }
 
-      // Crisp 3x5 Outlined Pixel-Art HUD in bottom-left corner (never blurry!)
+      paintHudNative(nativeBuf, W, H, commits, coat);
+      return nativeBuf;
+    }
+
+    function paintHudNative(nativeBuf, W, H, commits, coat) {
       const line1Y = H - 23;
       const line2Y = H - 15;
       const line3Y = H - 7;
@@ -584,7 +641,6 @@
       drawNativePixelString(nativeBuf, W, H, 14, line1Y, getHudStageLabel(commits), coat.cream[3]);
       drawNativePixelString(nativeBuf, W, H, 8, line2Y, `CONTRIBUTIONS: ${commits}`, coat.calfBlue[3]);
 
-      // Line 3: Top 3 languages with matching pixel-color indicator dots
       let langX = 8;
       const langs = coat.languages || [
         { name: "TypeScript", color: [49, 120, 198] },
@@ -603,10 +659,21 @@
         drawNativePixelString(nativeBuf, W, H, langX, line3Y, shortName, coat.cream[2]);
         langX += shortName.length * 4 + 6;
       }
+    }
 
-      // Integer 4x Nearest-Neighbor Upscale into 1280x560 Canvas ImageData
+    function upscaleToCanvas(canvas, nativeBuf, W, H, scale) {
+      const outW = W * scale, outH = H * scale;
+      if (canvas.width !== outW || canvas.height !== outH) {
+        canvas.width = outW;
+        canvas.height = outH;
+      }
       const ctx = canvas.getContext('2d');
-      const outW = W * SCALE, outH = H * SCALE;
+      if (scale === 1) {
+        const img = ctx.createImageData(W, H);
+        img.data.set(nativeBuf);
+        ctx.putImageData(img, 0, 0);
+        return;
+      }
       const outImg = ctx.createImageData(outW, outH);
       const outData = outImg.data;
       for (let ny = 0; ny < H; ny++) {
@@ -614,10 +681,10 @@
           const sIdx = (ny * W + nx) * 4;
           const r = nativeBuf[sIdx], g = nativeBuf[sIdx + 1], b = nativeBuf[sIdx + 2], a = nativeBuf[sIdx + 3];
           if (a === 0) continue;
-          const baseY = ny * SCALE, baseX = nx * SCALE;
-          for (let dy = 0; dy < SCALE; dy++) {
+          const baseY = ny * scale, baseX = nx * scale;
+          for (let dy = 0; dy < scale; dy++) {
             let dRow = ((baseY + dy) * outW + baseX) * 4;
-            for (let dx = 0; dx < SCALE; dx++) {
+            for (let dx = 0; dx < scale; dx++) {
               outData[dRow] = r;
               outData[dRow + 1] = g;
               outData[dRow + 2] = b;
@@ -630,6 +697,392 @@
       ctx.putImageData(outImg, 0, 0);
     }
 
+    const ptNode = (x, y, r, u) => ({ x, y, rTop: r, rBot: r, r, u });
+    function smoothBand(e0, e1, x) { return smoothStep((x - e0) / (e1 - e0)); }
+    function cubicBezier2D(p0, p1, p2, p3, t) {
+      const mt = 1 - t, mt2 = mt * mt, t2 = t * t;
+      return [
+        mt2 * mt * p0[0] + 3 * mt2 * t * p1[0] + 3 * mt * t2 * p2[0] + t2 * t * p3[0],
+        mt2 * mt * p0[1] + 3 * mt2 * t * p1[1] + 3 * mt * t2 * p2[1] + t2 * t * p3[1]
+      ];
+    }
+    function spineFrameAt(spine, uTarget) {
+      for (let i = 0; i < spine.length - 1; i++) {
+        const a = spine[i], b = spine[i + 1];
+        if (uTarget >= a.u && uTarget <= b.u) {
+          const t = Math.max(0, Math.min(1, (uTarget - a.u) / Math.max(b.u - a.u, 1e-6)));
+          const dx = b.x - a.x, dy = b.y - a.y, len = Math.max(Math.hypot(dx, dy), 1);
+          return [lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.r, b.r, t), lerp(a.rTop, b.rTop, t), lerp(a.rBot, b.rBot, t), dx / len, dy / len, -dy / len];
+        }
+      }
+      const l = spine[spine.length - 1], p = spine[spine.length - 2], dx = l.x - p.x, dy = l.y - p.y, len = Math.max(Math.hypot(dx, dy), 1);
+      return [l.x, l.y, l.r, l.rTop, l.rBot, dx / len, dy / len, -dy / len];
+    }
+    function leafHalfProfile(s, baseR, peakR, peakS = 0.56, stalkEnd = 0.24) {
+      if (s < stalkEnd) return lerp(baseR, baseR * 1.15, smoothStep(s / stalkEnd));
+      if (s < peakS) return lerp(baseR * 1.15, peakR, smoothStep((s - stalkEnd) / Math.max(peakS - stalkEnd, 0.05)));
+      return peakR * (1 - Math.pow(Math.max(0, Math.min(1, (s - peakS) / Math.max(1 - peakS, 0.05))), 1.25));
+    }
+    function buildCurvedBlade(p0, p1, p2, p3, posFn, negFn, z) {
+      const steps = 20, samples = [];
+      for (let i = 0; i <= steps; i++) {
+        const s = i / steps, [x, y] = cubicBezier2D(p0, p1, p2, p3, s);
+        samples.push({ x, y, s, posHalf: Math.max(posFn(s), 0.45), negHalf: Math.max(negFn(s), 0.45) });
+      }
+      for (let i = 0; i <= steps; i++) {
+        const a = samples[Math.max(0, i - 1)], b = samples[Math.min(steps, i + 1)];
+        const tx = b.x - a.x, ty = b.y - a.y, len = Math.max(Math.hypot(tx, ty), 1);
+        samples[i].ux = tx / len; samples[i].uy = ty / len; samples[i].nx = -ty / len; samples[i].ny = tx / len;
+      }
+      const bboxPts = [];
+      for (const smp of samples) {
+        bboxPts.push(ptNode(smp.x + smp.nx * smp.posHalf, smp.y + smp.ny * smp.posHalf, 1, smp.s));
+        bboxPts.push(ptNode(smp.x - smp.nx * smp.negHalf, smp.y - smp.ny * smp.negHalf, 1, smp.s));
+      }
+      return { samples, bboxPts, z };
+    }
+    function sampleCurvedBlade(blade, sx, sy) {
+      let bestD2 = Infinity, hit = null; const pts = blade.samples;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy;
+        const t = l2 > 1e-8 ? Math.max(0, Math.min(1, ((sx - a.x) * vx + (sy - a.y) * vy) / l2)) : 0;
+        const cx = a.x + vx * t, cy = a.y + vy * t, dx = sx - cx, dy = sy - cy, d2 = dx * dx + dy * dy;
+        const posH = lerp(a.posHalf, b.posHalf, t), negH = lerp(a.negHalf, b.negHalf, t), maxR = Math.max(posH, negH) * 1.18;
+        if (d2 > maxR * maxR) continue;
+        const nx = lerp(a.nx, b.nx, t), ny = lerp(a.ny, b.ny, t), nLen = Math.max(Math.hypot(nx, ny), 1);
+        const signedLat = dx * (nx / nLen) + dy * (ny / nLen), halfSpan = signedLat >= 0 ? posH : negH;
+        const along = Math.abs(dx * lerp(a.ux, b.ux, t) + dy * lerp(a.uy, b.uy, t)), s = lerp(a.s, b.s, t);
+        const endCap = (s > 0.96 || s < 0.04) ? halfSpan * 0.85 : 999;
+        if (Math.abs(signedLat) <= halfSpan && along <= endCap && d2 < bestD2) {
+          bestD2 = d2; hit = { s, normLat: signedLat / halfSpan, edgeDist: halfSpan - Math.abs(signedLat) };
+        }
+      }
+      return hit;
+    }
+    function applyOutlineBuf(buf, W, H) {
+      const orig = new Uint8ClampedArray(buf);
+      for (let py = 1; py < H - 1; py++) for (let px = 1; px < W - 1; px++) {
+        const i = (py * W + px) * 4; if (orig[i + 3] !== 0) continue;
+        if (orig[i - 4 + 3] || orig[i + 4 + 3] || orig[i - W * 4 + 3] || orig[i + W * 4 + 3]) {
+          buf[i] = OUTLINE_COLOR[0]; buf[i + 1] = OUTLINE_COLOR[1]; buf[i + 2] = OUTLINE_COLOR[2]; buf[i + 3] = 255;
+        }
+      }
+    }
+
+    function renderTopBuffer(commits, coat, phase) {
+      const W = NATIVE_W, H = NATIVE_H, bio = getBio(commits);
+      const topProfile = (u, mr) => {
+        const ic = 1 - smoothBand(0.15, 0.55, bio.maturity);
+        if (u < 0.14) return mr * lerp(lerp(0.42, 0.76, smoothBand(0, 0.14, u)), lerp(0.55, 0.84, smoothBand(0, 0.14, u)), ic);
+        if (u < 0.36) return mr * lerp(0.76 + 0.08 * ic, 1.00 + 0.06 * ic, smoothBand(0.14, 0.36, u));
+        if (u < 0.46) return mr * lerp(1.00 + 0.06 * ic, 0.92, smoothBand(0.36, 0.46, u));
+        if (u < 0.72) return mr * lerp(0.92, 0.40 + 0.04 * ic, smoothBand(0.46, 0.72, u));
+        if (u < 0.88) return mr * lerp(0.40 + 0.04 * ic, 0.19, smoothBand(0.72, 0.88, u));
+        return mr * lerp(0.19, 0.11, smoothBand(0.88, 0.96, u));
+      };
+      const buildTopWing = (spine, side, ph, sc) => {
+        const mr = bio.maxRadius * sc, bl = bio.bodyLen * sc, [rx, ry, , , , ftx, fty, fnx] = spineFrameAt(spine, 0.35), fny = ftx;
+        const onx = fnx * side, ony = fny * side, beat = Math.sin(ph - side * 0.32), stub = Math.max(0, Math.min(1, (bio.finStubbiness - 0.52) / 0.64));
+        const wingOut = mr * lerp(1.85, 2.82, stub), sweepBack = bl * lerp(0.11, 0.175, stub) + mr * 0.22 * beat;
+        const p0 = [rx + onx * mr * 0.60 + ftx * mr * 0.06, ry + ony * mr * 0.60 + fty * mr * 0.06];
+        const p1 = [rx + onx * lerp(mr * 1.15, mr * 1.55, stub) + ftx * sweepBack * 0.14, ry + ony * lerp(mr * 1.15, mr * 1.55, stub) + fty * sweepBack * 0.14];
+        const p2 = [rx + onx * lerp(mr * 1.55, mr * 2.30, stub) + ftx * sweepBack * 0.48, ry + ony * lerp(mr * 1.55, mr * 2.30, stub) + fty * sweepBack * 0.48];
+        const p3 = [rx + onx * wingOut + ftx * sweepBack, ry + ony * wingOut + fty * sweepBack];
+        const samples = [];
+        for (let i = 0; i <= 24; i++) {
+          const s = i / 24, [x, y] = cubicBezier2D(p0, p1, p2, p3, s), arch = Math.sin(Math.min(1, s / 0.78) * Math.PI);
+          const gs = Math.exp(-Math.pow((s - 0.66) / 0.09, 2)) * 0.06 * stub, cp = Math.sin(Math.pow(s, 0.7) * Math.PI) * 0.14 * (1 - stub);
+          const tailH = mr * (0.42 * (1 - s * 0.72) + 0.19 * arch * stub + cp - gs) * (1 - lerp(0.75, 0.88, stub) * Math.pow(s, 2.3));
+          const headH = mr * (0.36 * Math.pow(1 - s, 1.35) + 0.20 * Math.exp(-Math.pow((s - 0.19) / 0.045, 2)) * stub + 0.03 * (1 - s));
+          samples.push({ x, y, s, tailHalf: Math.max(tailH, 0.28), headHalf: Math.max(headH, 0.22) });
+        }
+        for (let i = 0; i <= 24; i++) {
+          const a = samples[Math.max(0, i - 1)], b = samples[Math.min(24, i + 1)], tx = b.x - a.x, ty = b.y - a.y, len = Math.max(Math.hypot(tx, ty), 1), ux = tx / len, uy = ty / len;
+          let nx = -uy, ny = ux; if (nx * ftx + ny * fty < 0) { nx = -nx; ny = -ny; }
+          samples[i].ux = ux; samples[i].uy = uy; samples[i].tailNx = nx; samples[i].tailNy = ny;
+        }
+        const bboxPts = [];
+        for (const smp of samples) bboxPts.push(ptNode(smp.x + smp.tailNx * smp.tailHalf, smp.y + smp.tailNy * smp.tailHalf, 1, smp.s), ptNode(smp.x - smp.tailNx * smp.headHalf, smp.y - smp.tailNy * smp.headHalf, 1, smp.s));
+        return { samples, bboxPts };
+      };
+      const sampleTopWing = (wing, sx, sy) => {
+        let bestD2 = Infinity, hit = null; const pts = wing.samples;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1], vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy;
+          const t = l2 > 1e-8 ? Math.max(0, Math.min(1, ((sx - a.x) * vx + (sy - a.y) * vy) / l2)) : 0;
+          const cx = a.x + vx * t, cy = a.y + vy * t, dx = sx - cx, dy = sy - cy, d2 = dx * dx + dy * dy;
+          const th = lerp(a.tailHalf, b.tailHalf, t), hh = lerp(a.headHalf, b.headHalf, t), ms = Math.max(th, hh);
+          if (d2 > ms * ms * 1.32) continue;
+          const tnx = lerp(a.tailNx, b.tailNx, t), tny = lerp(a.tailNy, b.tailNy, t), tlen = Math.max(Math.hypot(tnx, tny), 1);
+          const sLat = dx * (tnx / tlen) + dy * (tny / tlen), hSpan = sLat >= 0 ? th : hh;
+          const along = Math.abs(dx * lerp(a.ux, b.ux, t) + dy * lerp(a.uy, b.uy, t)), s = lerp(a.s, b.s, t), eCap = s > 0.96 || s < 0.04 ? hSpan : 999;
+          if (Math.abs(sLat) <= hSpan && along <= eCap && d2 < bestD2) {
+            bestD2 = d2; hit = { s, normLat: sLat / hSpan, tailFrac: sLat >= 0 ? sLat / th : -(Math.abs(sLat) / hh), edgeDist: hSpan - Math.abs(sLat) };
+          }
+        }
+        return hit;
+      };
+      const buildG = (ph, sc) => {
+        const bl = bio.bodyLen * sc, mr = bio.maxRadius * sc, spine = [];
+        for (let i = 0; i <= 38; i++) { const u = i / 38; spine.push(ptNode((0.46 - u) * bl, Math.sin(u * 4.4 - ph) * mr * (0.28 + 0.64 * smoothBand(0.02, 0.92, u)), topProfile(u, mr), u)); }
+        const p0 = spine[0], p3 = spine[3], fx = p0.x - p3.x, fy = p0.y - p3.y, fl = Math.max(Math.hypot(fx, fy), 1), htx = fx / fl, hty = fy / fl, hnx = -hty, hny = htx;
+        const crestFlare = Math.max(bio.femalePhase, bio.bullPhase), halfW = mr * (1.38 + 0.22 * bio.bullPhase) * crestFlare, noseR = mr * lerp(0.46, 0.44, bio.maturity);
+        const hullPts = [ptNode(p0.x + htx * noseR * 1.15, p0.y + hty * noseR * 1.15, 1.5, 0)];
+        if (crestFlare > 0.15) { const fo = mr * 0.20 - halfW * 0.28; for (const s of [-1, 1]) hullPts.push(ptNode(p0.x + htx * fo + hnx * halfW * s, p0.y + hty * fo + hny * halfW * s, 1.5, 0), ptNode(p0.x - htx * mr * 0.85 + hnx * halfW * 0.9 * s, p0.y - hty * mr * 0.85 + hny * halfW * 0.9 * s, 1.5, 0)); }
+        const spikes = [], aux = [], kuru = [];
+        for (const side of [-1, 1]) {
+          if (bio.maturity > 0.35) {
+            const spS = smoothBand(0.35, 0.85, bio.maturity);
+            for (const [ua, lf, lw, bw] of [[0.135, 1.05 * spS, 0.72, 0.68], [0.225, 1.10 * spS, 0.76, 0.62]]) {
+              const [fx0, fy0, fr0, , , ftx, fty, fnx] = spineFrameAt(spine, ua), fny = ftx, bx = fx0 + fnx * side * fr0 * 0.68, by = fy0 + fny * side * fr0 * 0.68;
+              const ox = fnx * side * lw + ftx * bw, oy = fny * side * lw + fty * bw, ol = Math.max(Math.hypot(ox, oy), 1), dx = ox / ol, dy = oy / ol, sl = mr * lf, pts = [];
+              for (let k = 0; k <= 6; k++) { const t = k / 6; pts.push(ptNode(bx + dx * sl * t + ftx * t * t * mr * 0.12, by + dy * sl * t + fty * t * t * mr * 0.12, Math.max(mr * 0.22 * spS * Math.pow(1 - t, 1.25), 0.26), t)); }
+              spikes.push(pts);
+            }
+          } else {
+            const [fx0, fy0, fr0, , , ftx, fty, fnx] = spineFrameAt(spine, 0.20), fny = ftx, ol = mr * 1.15, pts = [];
+            for (let k = 0; k <= 5; k++) { const t = k / 5; pts.push(ptNode(fx0 + fnx * side * (fr0 * 0.55 + ol * t * 0.72) + ftx * ol * t * 0.65, fy0 + fny * side * (fr0 * 0.55 + ol * t * 0.72) + fty * ol * t * 0.65, Math.max(mr * 0.26 * Math.sin(Math.pow(t, 0.65) * Math.PI * 0.92), 0.35), t)); }
+            aux.push(pts);
+          }
+          if (bio.kuruScale > 0.12 && bio.maturity < 0.75) {
+            const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8, [bx, by, br, , , btx, , bnx] = spineFrameAt(spine, 0.24 + t * 0.44), bny = btx, flr = mr * (0.28 + 0.18 * Math.sin(t * Math.PI)) + Math.sin(ph - t * 2.5) * mr * 0.08 * side; pts.push(ptNode(bx + bnx * side * (br + flr), by + bny * side * (br + flr), 0.75, t)); }
+            kuru.push(pts);
+          }
+        }
+        const wings = [buildTopWing(spine, -1, ph, sc), buildTopWing(spine, 1, ph, sc)], tailBlades = [], tBeat = Math.sin(4.4 - ph);
+        const [fxF, fyF, , , , ftxF, ftyF, fnxF] = spineFrameAt(spine, 0.91), fnyF = ftxF, dirVec = (ar) => [ftxF * Math.cos(ar) - ftyF * Math.sin(ar), ftxF * Math.sin(ar) + ftyF * Math.cos(ar)];
+        const stub = Math.max(0, Math.min(1, (bio.finStubbiness - 0.52) / 0.64));
+        for (const side of [-1, 1]) {
+          const dRoot = dirVec(side * (46 * Math.PI / 180 + tBeat * 0.04)), dMid = dirVec(side * 40 * Math.PI / 180), dTip = dirVec(side * 30 * Math.PI / 180), fl = mr * lerp(2.15, 2.75, stub);
+          tailBlades.push(buildCurvedBlade([fxF + fnxF * side * mr * 0.08, fyF + fnyF * side * mr * 0.08], [fxF + dRoot[0] * fl * 0.30, fyF + dRoot[1] * fl * 0.30], [fxF + dMid[0] * fl * 0.68, fyF + dMid[1] * fl * 0.68], [fxF + dTip[0] * fl, fyF + dTip[1] * fl], s => Math.max(leafHalfProfile(s, mr * 0.14, mr * lerp(0.36, 0.44, stub), 0.52, 0.22), s < 0.92 ? 0.80 : 0.45), s => Math.max(leafHalfProfile(s, mr * 0.12, mr * lerp(0.28, 0.34, stub), 0.48, 0.22), s < 0.92 ? 0.75 : 0.45), 0));
+        }
+        return { spine, hx: p0.x, hy: p0.y, htx, hty, hnx, hny, mr, halfW, noseR, crestFlare, hullPts, spikes, aux, kuru, wings, tailBlades };
+      };
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const exp = (x, y, r) => { minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r); };
+      for (let s = 0; s < 8; s++) {
+        const g0 = buildG(s * Math.PI * 2 / 8, 1);
+        for (const p of g0.spine) exp(p.x, p.y, p.r); for (const p of g0.hullPts) exp(p.x, p.y, p.r);
+        for (const a of [...g0.spikes, ...g0.aux]) for (const p of a) exp(p.x, p.y, p.r);
+        for (const w of g0.wings) for (const p of w.bboxPts) exp(p.x, p.y, p.r);
+        for (const tb of g0.tailBlades) for (const p of tb.bboxPts) exp(p.x, p.y, p.r);
+      }
+      const fitScale = Math.min((W - 28) / Math.max(maxX - minX, 1), (H - 34) / Math.max(maxY - minY, 1), 1.05);
+      const g = buildG(phase, fitScale), ox = W * 0.5 - (minX + maxX) * 0.5 * fitScale, oy = 10 + (H - 34) * 0.5 - (minY + maxY) * 0.5 * fitScale;
+      for (const p of g.spine) { p.x += ox; p.y += oy; } g.hx += ox; g.hy += oy;
+      for (const a of [...g.spikes, ...g.aux, ...g.kuru]) for (const p of a) { p.x += ox; p.y += oy; }
+      for (const w of g.wings) for (const s of w.samples) { s.x += ox; s.y += oy; }
+      for (const tb of g.tailBlades) for (const s of tb.samples) { s.x += ox; s.y += oy; }
+
+      const buf = new Uint8ClampedArray(W * H * 4), isCalf = bio.maturity < 0.36;
+      const setPx = (px, py, c) => { const i = (py * W + px) * 4; buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2]; buf[i + 3] = 255; };
+      for (let py = 2; py < H - 20; py++) for (let px = 2; px < W - 2; px++) {
+        const sx = px + 0.5, sy = py + 0.5, dx = sx - g.hx, dy = sy - g.hy, fwd = dx * g.htx + dy * g.hty, lat = Math.abs(dx * g.hnx + dy * g.hny);
+        let hc = null;
+        if (g.crestFlare <= 0.18 || bio.maturity < 0.35) {
+          const nd = Math.hypot((fwd - g.mr * 0.08) / (g.mr * 0.55), lat / (g.mr * 0.52));
+          if (nd <= 1 && fwd >= -g.mr * 0.10) hc = chooseShade(smoothNoise(fwd * 0.22 + 3, lat * 0.22, 41) > 0.56 ? coat.cream : coat.calfBlue, 0.45 + 0.45 * (1 - nd * 0.65), px, py);
+        } else {
+          const ncf = g.mr * 0.26, nd = Math.hypot((fwd - ncf) / (g.noseR * 0.96), lat / (g.noseR * 0.82));
+          if (nd <= 1 && fwd >= -g.mr * 0.10) hc = (smoothBand(ncf + g.noseR * 0.05, ncf - g.noseR * 0.85, fwd) > 0.50 && Math.sin(lat * 3.8 + smoothNoise(px * 0.4, py * 0.4, 7) * 1.2) > 0.35) ? chooseShade(coat.armor, 0.26, px, py) : chooseShade(coat.cream, 0.56 + 0.42 * (1 - nd * 0.8), px, py);
+          else {
+            const ff = g.mr * 0.26 - lat * 0.35, rf = lerp(-g.mr * 0.94, -g.mr * 0.70, Math.pow(Math.max(0, Math.min(1, (lat - g.mr * 0.4) / Math.max(g.halfW - g.mr * 0.4, 1))), 0.85)), obl = g.halfW - Math.max(0, Math.min(g.mr * 0.14, (ff - fwd) * 0.16));
+            if (lat <= obl && fwd <= ff && fwd >= rf) {
+              const dF = ff - fwd, dS = obl - lat, dR = fwd - rf, rim = Math.max(1.3, g.mr * 0.115), cm = 1 - smoothBand(g.mr * 0.38, g.mr * 0.72, lat), fg = 1 - Math.max(0, Math.min(1, dF / Math.max(ff - rf, 1)));
+              if (lat > g.noseR * 0.55 && (dF < rim || (dS < rim * 0.75 && dF < g.mr * 0.36))) hc = chooseShade(coat.cream, 0.70 + 0.28 * (1 - Math.min(dF, dS) / rim), px, py);
+              else if (lat > g.noseR * 0.72 && dF >= rim && dF < rim + g.mr * 0.18 && Math.sin(lat * 3.5) > 0.5) hc = chooseShade(coat.armor, 0.20, px, py);
+              else if (dR < 1.1 && lat > g.mr * 0.62) hc = chooseShade(coat.armor, 0.18, px, py);
+              else if (cm > 0.52) hc = chooseShade(coat.armor, 0.20 + 0.22 * fg, px, py);
+              else hc = chooseShade(coat.crestRed, 0.26 + 0.46 * Math.max(0, Math.min(1, (lat - g.mr * 0.48) / Math.max(g.halfW - g.mr * 0.48, 1))) + 0.20 * fg - cm * 0.22, px, py);
+            }
+          }
+        }
+        if (hc) { setPx(px, py, hc); continue; }
+        const b = sampleChain(g.spine, sx, sy);
+        if (b) {
+          const ridge = 1 - Math.abs(b.latFrac);
+          if (isCalf) { const p = smoothNoise(b.u * 9, b.latFrac * 4.5, 42); let br = 0.32 + 0.52 * ridge; if (b.dist > b.activeR - 1 && b.activeR > 2) br *= 0.68; setPx(px, py, chooseShade((p > 0.57 || Math.sin(b.u * 22 - Math.abs(b.latFrac) * 3.8 + p * 2.4) > 0.72) ? coat.cream : coat.calfBlue, br, px, py)); continue; }
+          let br = 0.16 + 0.42 * Math.pow(ridge, 1.35) + 0.38 * Math.exp(-Math.pow((b.u - 0.41) / 0.085, 2)) * Math.exp(-Math.pow(b.latFrac / 0.25, 2));
+          const warp = smoothNoise(b.u * 7.5, b.latFrac * 4.5, 21) * 0.75, isWeb = b.u > 0.28 && b.u < 0.82 && (Math.abs(Math.sin(b.u * 23 - Math.abs(b.latFrac) * 4.2 + warp)) < 0.085 || Math.abs(Math.cos(b.u * 15 + Math.abs(b.latFrac) * 3.1 - warp)) < 0.07) && Math.abs(b.latFrac) > 0.15;
+          const nf = smoothNoise(b.u * 3.8, b.latFrac * 22, 9), streak = b.u > 0.12 && b.u < 0.32 && Math.abs(b.latFrac) < 0.34 && (nf * Math.sin(Math.max(0, Math.min(1, (b.u - 0.12) / 0.2)) * Math.PI)) > 0.48;
+          let ramp = coat.armor; if (b.u < 0.11) br *= 0.8; else if (streak) { ramp = coat.calfBlue; br = 0.30 + 0.52 * Math.max(0, Math.min(1, (nf - 0.45) * 2.2)) * ridge; } else if (isWeb) br = Math.min(0.84, br + 0.36);
+          if (b.dist > b.activeR - 1.1 && b.activeR > 2.2) br *= 0.65; setPx(px, py, chooseShade(ramp, br, px, py)); continue;
+        }
+        let painted = false;
+        for (const w of g.wings) { const wh = sampleTopWing(w, sx, sy); if (wh) { if (isCalf) setPx(px, py, chooseShade((wh.tailFrac > 0.38 || (wh.s > 0.78 && wh.tailFrac > -0.1)) ? coat.cream : coat.calfBlue, 0.35 + 0.45 * (1 - Math.abs(wh.normLat)), px, py)); else { const iw = (wh.s < 0.65 && wh.tailFrac > lerp(0.85, 0.26, smoothBand(0.08, 0.16, wh.s))) || (wh.s >= 0.65 && wh.tailFrac > -0.4), cf = wh.s > 0.16 && wh.s < 0.63 && wh.tailFrac > 0.14 && wh.tailFrac < 0.78 && Math.sin(wh.s * 52 - Math.max(0, wh.tailFrac) * 4.2) > 0.15; const r2 = iw && !cf ? coat.cream : coat.armor; let b2 = iw && !cf ? 0.56 + 0.4 * Math.max(0, Math.min(1, wh.tailFrac)) + (wh.s > 0.66 ? 0.14 : 0) : (cf ? 0.18 : 0.20 + 0.30 * (1 - Math.abs(wh.normLat)) + 0.14 * (1 - wh.s)); if (wh.edgeDist < 0.85 && !iw) b2 *= 0.72; setPx(px, py, chooseShade(r2, b2, px, py)); } painted = true; break; } }
+        if (painted) continue;
+        for (const ap of g.aux) { const h = sampleChain(ap, sx, sy); if (h) { setPx(px, py, chooseShade(h.u > 0.45 ? coat.cream : coat.calfBlue, 0.4 + 0.42 * (1 - Math.abs(h.latFrac)), px, py)); painted = true; break; } } if (painted) continue;
+        for (const sc of g.spikes) { const h = sampleChain(sc, sx, sy); if (h) { setPx(px, py, chooseShade(coat.armor, 0.22 + 0.36 * (1 - Math.abs(h.latFrac)) * (1 - h.u * 0.35), px, py)); painted = true; break; } } if (painted) continue;
+        for (const kw of g.kuru) { if (sampleChain(kw, sx, sy)) { setPx(px, py, chooseShade(coat.armor, 0.25, px, py)); painted = true; break; } } if (painted) continue;
+        let th = null; for (const tb of g.tailBlades) { const h = sampleCurvedBlade(tb, sx, sy); if (h && (!th || h.edgeDist > th.edgeDist)) th = h; }
+        if (th) { if (isCalf) { let br = 0.62 + 0.3 * (1 - Math.abs(th.normLat)) * (1 - th.s * 0.2); if (th.edgeDist < 0.85) br *= 0.82; setPx(px, py, chooseShade((th.s < 0.3 || Math.abs(th.normLat) < 0.14) && th.s < 0.45 ? coat.calfBlue : coat.cream, br, px, py)); } else setPx(px, py, chooseShade(coat.armor, 0.20 + 0.34 * (1 - Math.abs(th.normLat)) * (1 - th.s * 0.38) + Math.sin(th.normLat * 10) * 0.08, px, py)); }
+      }
+      applyOutlineBuf(buf, W, H);
+      paintHudNative(buf, W, H, commits, coat);
+      return buf;
+    }
+
+    function renderDiveBuffer(commits, coat, phase) {
+      const W = NATIVE_W, H = NATIVE_H, bio = getBio(commits);
+      const buildG = (ph, sc) => {
+        const bl = bio.bodyLen * sc, mr = bio.maxRadius * sc, stub = Math.max(0, Math.min(1, (bio.finStubbiness - 0.52) / 0.64)), heave = Math.sin(ph) * mr * 0.16;
+        const p0 = [bl * 0.44, mr * 0.82 + heave * 0.5], p1 = [bl * 0.16, -mr * 0.42 + heave * 0.8], p2 = [-bl * 0.18, -mr * 0.86 + heave * 0.4], p3 = [-bl * 0.46, -mr * 0.18 - Math.cos(ph) * mr * 0.34];
+        const spine = [];
+        for (let i = 0; i <= 38; i++) {
+          const u = i / 38, [x, y] = cubicBezier2D(p0, p1, p2, p3, u), wave = Math.sin(u * Math.PI * 2.1 - ph) * mr * 0.20 * Math.pow(u, 1.2);
+          let rt, rb;
+          if (u < 0.24) { const hu = u / 0.24; rt = mr * lerp(0.42, 0.96, Math.pow(hu, 0.55)) + Math.sin(hu * Math.PI) * mr * 0.16 * (1 - bio.femalePhase) + Math.pow(Math.max(1 - hu, 0), 1.2) * Math.sin(Math.min(hu * 3.8, 1) * Math.PI * 0.5) * mr * 0.38 * Math.max(bio.femalePhase, bio.bullPhase); rb = mr * lerp(0.36, 1.00, Math.sin(Math.min(hu * 1.35, 1) * Math.PI * 0.5)); }
+          else if (u < 0.64) { const e = Math.cos((u - 0.24) / 0.40 * Math.PI * 0.44); rt = mr * 0.96 * e; rb = mr * 1.02 * e; }
+          else { const t = lerp(0.54, 0.15, Math.pow((u - 0.64) / 0.36, 0.85)); rt = mr * t; rb = mr * t; }
+          spine.push({ x, y: y + wave, rTop: Math.max(rt, 1), rBot: Math.max(rb, 1), r: (Math.max(rt, 1) + Math.max(rb, 1)) * 0.5, u });
+        }
+        const crestPts = [], cp = Math.max(bio.femalePhase, bio.bullPhase);
+        if (cp > 0.16) { const [cx, cy, , crt, , ctx, cty, cnx] = spineFrameAt(spine, 0.09), cny = ctx, cl = mr * (1.10 + 0.35 * bio.bullPhase) * cp; for (let k = 0; k <= 8; k++) { const t = k / 8; crestPts.push(ptNode(cx + ctx * (t * cl * 0.85) + cnx * (crt * 0.58 + t * mr * 0.42 * cp), cy + cty * (t * cl * 0.85) + cny * (crt * 0.58 + t * mr * 0.42 * cp), Math.max(mr * lerp(0.32, 0.12, Math.pow(t, 0.9)) * cp, 0.75), t)); } }
+        const [mx, my, , , mrb, mtx, mty, mnx] = spineFrameAt(spine, 0.37), vnx = -mnx, vny = -mtx, wl = mr * lerp(1.95, 3.65, stub), flap = Math.sin(ph - 0.6) * mr * 0.46;
+        const nearWing = buildCurvedBlade([mx + vnx * mrb * 0.25, my + vny * mrb * 0.25], [mx + mtx * wl * 0.22 + vnx * (wl * 0.32 + flap * 0.25), my + mty * wl * 0.22 + vny * (wl * 0.32 + flap * 0.25)], [mx + mtx * wl * 0.64 + vnx * (wl * 0.64 + flap * 0.60), my + mty * wl * 0.64 + vny * (wl * 0.64 + flap * 0.60)], [mx + mtx * wl * 1.02 + vnx * (wl * 0.82 + flap * 0.88), my + mty * wl * 1.02 + vny * (wl * 0.82 + flap * 0.88)], s => leafHalfProfile(s, mr * 0.26, mr * lerp(0.36, 0.50, stub), 0.34, 0.12), s => leafHalfProfile(s, mr * 0.20, mr * lerp(0.28, 0.38, stub), 0.28, 0.10), 4);
+        const [fx, fy, , frt, , ftx, fty, fnx] = spineFrameAt(spine, 0.33), fny = ftx, fwl = wl * 0.62;
+        const farWing = buildCurvedBlade([fx + fnx * frt * 0.30, fy + fny * frt * 0.30], [fx + ftx * fwl * 0.24 + fnx * (fwl * 0.36 - flap * 0.2), fy + fty * fwl * 0.24 + fny * (fwl * 0.36 - flap * 0.2)], [fx + ftx * fwl * 0.65 + fnx * (fwl * 0.56 - flap * 0.4), fy + fty * fwl * 0.65 + fny * (fwl * 0.56 - flap * 0.4)], [fx + ftx * fwl * 0.98 + fnx * (fwl * 0.62 - flap * 0.5), fy + fty * fwl * 0.98 + fny * (fwl * 0.62 - flap * 0.5)], s => leafHalfProfile(s, mr * 0.18, mr * 0.32, 0.36, 0.12), s => leafHalfProfile(s, mr * 0.16, mr * 0.26, 0.32, 0.10), -3);
+        const [ox, oy, , , orb, otx, oty, onx] = spineFrameAt(spine, 0.24), ovx = -onx, ovy = -otx, ol = mr * lerp(0.95, 1.48, stub), af = Math.cos(ph - 0.9) * mr * 0.22;
+        const opFin = buildCurvedBlade([ox + ovx * orb * 0.32, oy + ovy * orb * 0.32], [ox + otx * ol * 0.25 + ovx * (orb * 0.35 + ol * 0.45 + af * 0.3), oy + oty * ol * 0.25 + ovy * (orb * 0.35 + ol * 0.45 + af * 0.3)], [ox + otx * ol * 0.58 + ovx * (orb * 0.30 + ol * 0.80 + af * 0.7), oy + oty * ol * 0.58 + ovy * (orb * 0.30 + ol * 0.80 + af * 0.7)], [ox + otx * ol * 0.84 + ovx * (orb * 0.20 + ol * 0.96 + af), oy + oty * ol * 0.84 + ovy * (orb * 0.20 + ol * 0.96 + af)], s => leafHalfProfile(s, mr * 0.16, mr * 0.26, 0.42, 0.14), s => leafHalfProfile(s, mr * 0.12, mr * 0.20, 0.38, 0.12), 3);
+        const kuruPts = [];
+        if (bio.kuruScale > 0.05) { const [kx, ky, , , krb, ktx, kty, knx] = spineFrameAt(spine, 0.52), kvx = -knx, kvy = -ktx, kp0 = [ox + otx * 2 + ovx * orb * 0.78, oy + oty * 2 + ovy * orb * 0.78], kp1 = [lerp(kp0[0], kx, 0.40) + kvx * (mr * 0.82 * bio.kuruScale + af * 0.5), lerp(kp0[1], ky, 0.40) + kvy * (mr * 0.82 * bio.kuruScale + af * 0.5)], kp2 = [lerp(kp0[0], kx, 0.75) + kvx * (mr * 0.58 * bio.kuruScale + af * 0.3), lerp(kp0[1], ky, 0.75) + kvy * (mr * 0.58 * bio.kuruScale + af * 0.3)], kp3 = [kx + kvx * krb * 0.82 + ktx * 2, ky + kvy * krb * 0.82 + kty * 2]; for (let k = 0; k <= 14; k++) { const t = k / 14, [px, py] = cubicBezier2D(kp0, kp1, kp2, kp3, t); kuruPts.push(ptNode(px, py, Math.max(mr * 0.065, 0.75), t)); } }
+        const pelvicPts = [];
+        if (bio.maturity > 0.20) { const [px0, py0, , , prb, ptx, pty, pnx] = spineFrameAt(spine, 0.76), pvx = -pnx, pvy = -ptx, pl = mr * 1.05 * stub; for (let k = 0; k <= 6; k++) { const t = k / 6; pelvicPts.push(ptNode(px0 + ptx * pl * 0.55 * t + pvx * (prb * 0.5 + pl * 0.62 * t), py0 + pty * pl * 0.55 * t + pvy * (prb * 0.5 + pl * 0.62 * t), Math.max(mr * 0.22 * (1 - t * 0.75), 0.60), t)); } }
+        const [tx, ty, , , , tdx, tdy] = spineFrameAt(spine, 0.94), bA = Math.atan2(tdy, tdx), flW = Math.cos(ph - 2) * 0.14, tailBlades = [];
+        [[-0.56 + flW, -0.22, 2.35, -1], [0.28 + flW, 0.26, 2.50, 2]].forEach(([ao, cv, lf, z]) => {
+          const a1 = bA + ao, a2 = a1 + cv, fl = mr * lerp(1.65, 2.55, stub) * (lf / 2.4), d1 = [Math.cos(a1), Math.sin(a1)], dm = [Math.cos((a1 + a2) * 0.5), Math.sin((a1 + a2) * 0.5)], d2 = [Math.cos(a2), Math.sin(a2)];
+          tailBlades.push(buildCurvedBlade([tx, ty], [tx + d1[0] * fl * 0.34, ty + d1[1] * fl * 0.34], [tx + dm[0] * fl * 0.70, ty + dm[1] * fl * 0.70], [tx + d2[0] * fl, ty + d2[1] * fl], s => Math.max(leafHalfProfile(s, mr * 0.11, mr * lerp(0.24, 0.34, stub), 0.56, 0.24), s < 0.92 ? 0.65 : 0.40), s => Math.max(leafHalfProfile(s, mr * 0.09, mr * lerp(0.20, 0.28, stub), 0.54, 0.24), s < 0.92 ? 0.62 : 0.40), z));
+        });
+        return { spine, nearWing, farWing, opFin, tailBlades, kuruPts, pelvicPts, crestPts };
+      };
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const exp = (x, y, r) => { minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r); };
+      for (let s = 0; s < 8; s++) { const g0 = buildG(s * Math.PI * 2 / 8, 1); for (const p of g0.spine) { exp(p.x, p.y - p.rTop, 0); exp(p.x, p.y + p.rBot, 0); } for (const a of [g0.crestPts, g0.kuruPts, g0.pelvicPts]) for (const p of a) exp(p.x, p.y, p.r); for (const b of [g0.nearWing, g0.farWing, g0.opFin, ...g0.tailBlades]) for (const p of b.bboxPts) exp(p.x, p.y, p.r); }
+      const fitScale = Math.min((W - 26) / Math.max(maxX - minX, 1), (H - 34) / Math.max(maxY - minY, 1), 1.02), g = buildG(phase, fitScale);
+      const ox = W * 0.5 - (minX + maxX) * 0.5 * fitScale, oy = 8 + (H - 34) * 0.5 - (minY + maxY) * 0.5 * fitScale;
+      for (const a of [g.spine, g.crestPts, g.kuruPts, g.pelvicPts]) for (const p of a) { p.x += ox; p.y += oy; }
+      for (const b of [g.nearWing, g.farWing, g.opFin, ...g.tailBlades]) for (const s of b.samples) { s.x += ox; s.y += oy; }
+      const buf = new Uint8ClampedArray(W * H * 4), isCalf = bio.maturity < 0.36;
+      const setPx = (px, py, c) => { const i = (py * W + px) * 4; buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2]; buf[i + 3] = 255; };
+      for (let py = 2; py < H - 20; py++) for (let px = 2; px < W - 2; px++) {
+        const sx = px + 0.5, sy = py + 0.5;
+        const wh = sampleCurvedBlade(g.nearWing, sx, sy);
+        if (wh) { const it = wh.normLat > 0.22 || wh.normLat < -0.58 || wh.s > 0.72, rp = isCalf ? (it ? coat.cream : coat.calfBlue) : (it ? coat.cream : coat.armor); let br = it ? 0.62 + 0.32 * (1 - Math.abs(wh.normLat)) : 0.22 + 0.36 * (1 - Math.abs(wh.normLat)); if (wh.edgeDist < 0.85 && !it) br *= 0.72; setPx(px, py, chooseShade(rp, br, px, py)); continue; }
+        const oh = sampleCurvedBlade(g.opFin, sx, sy);
+        if (oh) { const it = oh.s > 0.52 || oh.normLat > 0.30, rp = it ? coat.cream : (isCalf ? coat.calfBlue : coat.armor), br = it ? 0.62 + 0.30 * oh.s : 0.26 + 0.32 * (1 - Math.abs(oh.normLat)); setPx(px, py, chooseShade(rp, br, px, py)); continue; }
+        let fgt = false;
+        for (const tb of g.tailBlades.filter(t => t.z > 0)) { const th = sampleCurvedBlade(tb, sx, sy); if (th) { const rp = isCalf ? (th.s < 0.25 && Math.abs(th.normLat) < 0.30 ? coat.calfBlue : coat.cream) : (th.s > 0.70 && th.edgeDist < 1.3 ? coat.cream : coat.armor), br = isCalf ? 0.58 + 0.32 * (1 - Math.abs(th.normLat)) : 0.22 + 0.32 * (1 - Math.abs(th.normLat)); setPx(px, py, chooseShade(rp, br, px, py)); fgt = true; break; } }
+        if (fgt) continue;
+        const ch = sampleChain(g.crestPts, sx, sy);
+        if (ch) { const ir = ch.latFrac < -0.30 || ch.dist > ch.activeR - 0.9, rp = ir && ch.u < 0.25 && bio.femalePhase > 0.35 && bio.bullPhase < 0.4 ? coat.tipGreen : (ir ? coat.cream : coat.crestRed); setPx(px, py, chooseShade(rp, 0.38 + 0.44 * (1 - Math.abs(ch.latFrac)), px, py)); continue; }
+        const b = sampleChain(g.spine, sx, sy);
+        if (b) {
+          let rp = isCalf ? coat.calfBlue : coat.armor, br = 0.26 + 0.52 * Math.max(0, Math.min(1, -b.latFrac * 0.5 + 0.5));
+          if (isCalf) { const p = smoothNoise(b.u * 9.5, b.latFrac * 4.2, 42); if (b.latFrac > 0.16 || (b.u > 0.03 && (p > 0.51 || Math.sin(b.u * 19 - b.latFrac * 3.5 + p * 2.2) > 0.68))) { rp = coat.cream; br = 0.52 + 0.40 * (1 - Math.abs(b.latFrac)); } }
+          else { const iv = b.latFrac > 0.14; if (iv) { if (b.u < 0.34 && (b.latFrac > 0.32 || b.u < 0.20)) { rp = coat.cream; br = 0.58 + 0.28 * (1 - b.latFrac * 0.5); } else { rp = coat.calfBlue; br = 0.42 + 0.32 * (1 - b.latFrac * 0.4); } } if (b.u > 0.02 && b.u < 0.22 && b.latFrac > -0.06 && b.latFrac < 0.72) { const tooth = Math.max(0, Math.sin((b.u - 0.02) * bio.jawToothCount * 31)); if (b.latFrac < 0.24 + tooth * 0.36) rp = coat.armor; else { rp = coat.cream; br = 0.64 + 0.30 * (1 - b.latFrac); } } if (!iv && b.u > 0.22 && Math.abs(Math.sin(b.u * 24 - b.latFrac * 4.2) + 0.45 * Math.cos(b.u * 14 + b.latFrac * 5)) < 0.16) { rp = b.u < 0.42 ? coat.cream : coat.calfBlue; br = 0.56; } }
+          if (Math.abs(b.u - 0.18) * bio.bodyLen * fitScale < 1.1 && Math.abs(b.latFrac + 0.02) * b.activeR < 1.1) { setPx(px, py, [235, 175, 92]); continue; }
+          if (b.dist > b.activeR - 1 && b.activeR > 2.2) br *= 0.66; setPx(px, py, chooseShade(rp, br, px, py)); continue;
+        }
+        if (sampleChain(g.kuruPts, sx, sy)) { setPx(px, py, chooseShade(coat.calfBlue, 0.52, px, py)); continue; }
+        const fw = sampleCurvedBlade(g.farWing, sx, sy); if (fw) { setPx(px, py, chooseShade(isCalf ? coat.calfBlue : coat.armor, 0.18 + 0.18 * (1 - Math.abs(fw.normLat)), px, py)); continue; }
+        if (sampleChain(g.pelvicPts, sx, sy)) { setPx(px, py, chooseShade(coat.armor, 0.22, px, py)); continue; }
+        for (const tb of g.tailBlades.filter(t => t.z < 0)) { const th = sampleCurvedBlade(tb, sx, sy); if (th) { setPx(px, py, chooseShade(isCalf ? coat.cream : coat.armor, isCalf ? 0.46 + 0.26 * (1 - Math.abs(th.normLat)) : 0.18 + 0.24 * (1 - Math.abs(th.normLat)), px, py)); break; } }
+      }
+      applyOutlineBuf(buf, W, H);
+      paintHudNative(buf, W, H, commits, coat);
+      return buf;
+    }
+
+    function renderBreachBuffer(commits, coat, phase) {
+      const W = 240, H = 300, TAU = Math.PI * 2, PI = Math.PI, waterY = H * 0.68;
+      const bio = getBio(commits), t = ((phase / TAU) % 1 + 1) % 1, loopTurn = t * TAU;
+      const fitScale = Math.min((W * 0.72) / bio.bodyLen, 1), breachPower = Math.pow(bio.g, 1.15);
+      const pathRaw = (p) => {
+        const th = (((p % 1) + 1) % 1) * TAU, rx = W * lerp(0.18, 0.32, breachPower), jh = H * lerp(0.12, 0.44, breachPower), dd = H * lerp(0.08, 0.17, breachPower), st = Math.sin(th);
+        return [W * 0.50 - rx * Math.cos(th), st >= 0 ? waterY - Math.pow(st, 0.95) * jh : waterY + Math.pow(-st, 0.95) * dd];
+      };
+      const N = 160, pts = [], cum = [0]; let tot = 0, prev = pathRaw(0); pts.push(prev);
+      for (let i = 1; i <= N; i++) { const p = pathRaw(i / N); tot += Math.hypot(p[0] - prev[0], p[1] - prev[1]); pts.push(p); cum.push(tot); prev = p; }
+      const entryT = cum[N >> 1] / Math.max(tot, 1e-6);
+      const atDist = (dist) => { const d = ((dist % tot) + tot) % tot; let lo = 0, hi = N - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cum[m] <= d) lo = m; else hi = m - 1; } const f = (d - cum[lo]) / Math.max(cum[lo + 1] - cum[lo], 1e-6); return [lerp(pts[lo][0], pts[lo + 1][0], f), lerp(pts[lo][1], pts[lo + 1][1], f)]; };
+      const bodyLen = bio.bodyLen * fitScale, mr = bio.maxRadius * fitScale, nPts = Math.max(Math.round(bodyLen), 40), spine = [], headD = t * tot;
+      for (let i = 0; i < nPts; i++) {
+        const u = i / (nPts - 1), [x, y] = atDist(headD - u * bodyLen); let rt, rb;
+        if (u < 0.24) { const hu = u / 0.24, bt = mr * lerp(0.38, 0.92, Math.pow(hu, 0.55)), cb = Math.sin(hu * PI) * mr * 0.16, fw = Math.pow(Math.max(1 - hu, 0), 1.2) * Math.sin(Math.min(hu * 4, 1) * PI * 0.5) * mr * 0.65, bc = hu < 0.45 ? Math.sin((hu / 0.45) * PI * 0.5) * mr * 1.35 : Math.pow(Math.max((1 - hu) / 0.55, 0), 1.6) * mr * 0.75; rt = bt + cb * (1 - bio.femalePhase) + fw * bio.femalePhase * (1 - bio.bullPhase * 0.4) + bc * bio.bullPhase; rb = mr * lerp(0.32, 0.96, Math.sin(Math.min(hu * 1.3, 1) * PI * 0.5)); }
+        else if (u < 0.68) { const e = Math.cos((u - 0.24) / 0.44 * PI * 0.48); rt = mr * 0.95 * e; rb = mr * 0.98 * e; }
+        else { const tp = lerp(0.48, 0.13, Math.pow((u - 0.68) / 0.32, 0.85)); rt = mr * tp; rb = mr * tp; }
+        spine.push({ x, y, rTop: Math.max(rt, 1.2), rBot: Math.max(rb, 1.2), r: (rt + rb) * 0.5, u });
+      }
+      const fAt = (uv) => { const idx = Math.min(Math.round(uv * (spine.length - 1)), spine.length - 1), p = spine[idx], pv = spine[Math.max(0, idx - 1)], nx = spine[Math.min(spine.length - 1, idx + 1)], fx = pv.x - nx.x, fy = pv.y - nx.y, fl = Math.max(Math.hypot(fx, fy), 1e-6), tx = fx / fl, ty = fy / fl; return [p, tx, ty, -ty, tx]; };
+      const parts = [], af = Math.max(Math.sin(loopTurn), 0), wsb = lerp(0.42, 0.18, af), wo = lerp(0.62, 1.02, af), wf = Math.sin(loopTurn * 2 - 0.7) * mr * 0.24, roll = Math.sin(loopTurn - 0.35) * 0.35, bank = Math.sin(roll), fs = bio.finStubbiness;
+      const [mPt, mtx, mty, mnx, mny] = fAt(0.36), wl = mr * 3.45 * fs, ns = (0.85 + 0.15 * bank) * wo;
+      parts.push({ z: 3, kind: "M", pts: [ptNode(mPt.x + mnx * mPt.rBot * 0.45, mPt.y + mny * mPt.rBot * 0.45, mr * 0.44, 0), ptNode(mPt.x - mtx * wl * (0.18 + wsb * 0.35) + mnx * (mPt.rBot * 0.45 + wl * 0.42 * ns), mPt.y - mty * wl * (0.18 + wsb * 0.35) + mny * (mPt.rBot * 0.45 + wl * 0.42 * ns) - mnx * wf * 0.25, mr * 0.36, 0.33), ptNode(mPt.x - mtx * wl * (0.55 + wsb * 0.55) + mnx * (mPt.rBot * 0.35 + wl * 0.74 * ns), mPt.y - mty * wl * (0.55 + wsb * 0.55) + mny * (mPt.rBot * 0.35 + wl * 0.74 * ns) - mnx * wf * 0.65, mr * 0.22, 0.66), ptNode(mPt.x - mtx * wl * (0.92 + wsb * 0.65) + mnx * (mPt.rBot * 0.25 + wl * 0.88 * ns), mPt.y - mty * wl * (0.92 + wsb * 0.65) + mny * (mPt.rBot * 0.25 + wl * 0.88 * ns) - mnx * wf, 1.1, 1)] });
+      const fsp = 0.52 - 0.15 * bank;
+      parts.push({ z: -3, kind: "M", pts: [ptNode(mPt.x - mnx * mPt.rTop * 0.35, mPt.y - mny * mPt.rTop * 0.35, mr * 0.34, 0), ptNode(mPt.x - mtx * wl * 0.28 - mnx * wl * 0.45 * fsp, mPt.y - mty * wl * 0.28 - mny * wl * 0.45 * fsp, mr * 0.24, 0.5), ptNode(mPt.x - mtx * wl * 0.72 - mnx * wl * 0.65 * fsp, mPt.y - mty * wl * 0.72 - mny * wl * 0.65 * fsp, 1, 1)] });
+      const [opPt, otx, oty, onx, ony] = fAt(0.24), ol = mr * 1.35 * fs;
+      parts.push({ z: 2, kind: "M", pts: [ptNode(opPt.x + onx * opPt.rBot * 0.45, opPt.y + ony * opPt.rBot * 0.45, mr * 0.24, 0), ptNode(opPt.x - otx * ol * 0.48 + onx * (opPt.rBot * 0.5 + ol * 0.55), opPt.y - oty * ol * 0.48 + ony * (opPt.rBot * 0.5 + ol * 0.55), mr * 0.19, 0.5), ptNode(opPt.x - otx * ol * 0.85 + onx * (opPt.rBot * 0.4 + ol * 0.75), opPt.y - oty * ol * 0.85 + ony * (opPt.rBot * 0.4 + ol * 0.75), 1, 1)] });
+      if (bio.kuruScale > 0.05) { const kl = mr * 2.6 * bio.kuruScale; parts.push({ z: 1, kind: "K", pts: [ptNode(opPt.x - otx * 2 + onx * opPt.rBot * 0.6, opPt.y - oty * 2 + ony * opPt.rBot * 0.6, 1.1, 0), ptNode(opPt.x - otx * kl * 0.6 + onx * (opPt.rBot * 0.75 + kl * 0.25), opPt.y - oty * kl * 0.6 + ony * (opPt.rBot * 0.75 + kl * 0.25), 0.9, 0.5), ptNode(opPt.x - otx * kl * 1.15 + onx * (opPt.rBot * 0.65 + kl * 0.18), opPt.y - oty * kl * 1.15 + ony * (opPt.rBot * 0.65 + kl * 0.18) - wf * 0.5, 0.7, 1)] }); }
+      if (bio.femalePhase > 0.2 || bio.bullPhase > 0.2) { const [jPt, jtx, jty, jnx, jny] = fAt(0.06), jl = mr * 0.85 * Math.max(bio.femalePhase, bio.bullPhase); parts.push({ z: 2, kind: "C", pts: [ptNode(jPt.x + jnx * 1.5, jPt.y + jny * 1.5, mr * 0.22, 0), ptNode(jPt.x + jtx * jl * 0.35 + jnx * jl * 0.65, jPt.y + jty * jl * 0.35 + jny * jl * 0.65, mr * 0.14, 0.5), ptNode(jPt.x + jtx * jl * 0.18 + jnx * jl * 1.05, jPt.y + jty * jl * 0.18 + jny * jl * 1.05, 0.9, 1)] }); }
+      const [cPt, ctxD, ctyD, cnx, cny] = fAt(0.96), cl = mr * 2.1 * fs;
+      for (const sd of [-1, 1]) parts.push({ z: sd > 0 ? 2 : -2, kind: "F", pts: [ptNode(cPt.x, cPt.y, mr * 0.24, 0), ptNode(cPt.x - ctxD * cl * 0.55 + cnx * sd * cl * 0.36, cPt.y - ctyD * cl * 0.55 + cny * sd * cl * 0.36, mr * 0.30, 0.5), ptNode(cPt.x - ctxD * cl * 1.02 + cnx * sd * cl * 0.58, cPt.y - ctyD * cl * 1.02 + cny * sd * cl * 0.58, 1, 1)] });
+      parts.sort((a, b) => b.z - a.z);
+
+      const buf = new Uint8ClampedArray(W * H * 4), light = [-0.30, -0.62, 0.72];
+      const setPx = (px, py, c) => { const i = (py * W + px) * 4; buf[i] = c[0]; buf[i + 1] = c[1]; buf[i + 2] = c[2]; buf[i + 3] = 255; };
+      const shadeP = (part, s, px, py) => {
+        const rm = part.kind === "C" ? coat.crestRed : part.kind === "K" ? coat.calfBlue : part.kind === "F" ? (smoothNoise(s.u * 6, s.latFrac * 4, 55) < bio.maturity * 1.15 ? (bio.maturity < 0.45 ? coat.calfBlue : coat.armor) : coat.cream) : ((s.u > 0.62 || Math.abs(s.latFrac) > 0.38) ? coat.cream : (bio.maturity < 0.4 ? coat.calfBlue : coat.armor));
+        if (s.dist > s.activeR - 0.7 && s.activeR > 1.6) return rm[0];
+        const nz = Math.sqrt(Math.max(0, 1 - (s.nx * s.nx + s.ny * s.ny)));
+        return chooseShade(rm, 0.26 + 0.72 * Math.max(0, s.nx * light[0] + s.ny * light[1] + nz * light[2]), px, py);
+      };
+      for (let py = 1; py < H - 1; py++) for (let px = 1; px < W - 1; px++) {
+        const sx = px + 0.5, sy = py + 0.5; let pnt = false;
+        for (const pt of parts) { if (pt.z <= 0) continue; const s = sampleChain(pt.pts, sx, sy); if (s) { setPx(px, py, shadeP(pt, s, px, py)); pnt = true; break; } } if (pnt) continue;
+        const b = sampleChain(spine, sx, sy);
+        if (b) {
+          if (bio.bullPhase > 0.35 && b.u > 0.08 && b.u < 0.18 && b.ny < -0.55 && (b.u - 0.08) / 0.10 < 0.65 * bio.bullPhase) continue;
+          let rp = bio.maturity < 0.38 ? coat.calfBlue : coat.armor; const iv = b.ny > 0.12;
+          if (iv) rp = (bio.maturity < 0.55 || b.u < 0.35) ? coat.cream : coat.calfBlue;
+          if (b.u < 0.18 && b.ny < -0.38) rp = (bio.femalePhase > 0.3 && bio.bullPhase < 0.4 && b.u < 0.04) ? coat.tipGreen : coat.crestRed;
+          if (b.u > 0.03 && b.u < 0.22 && b.ny > -0.15 && b.ny < 0.68) { const th = Math.sin((b.u - 0.03) * bio.jawToothCount * 32); rp = b.ny > 0.15 + Math.max(th, 0) * 0.32 ? coat.cream : (bio.maturity < 0.38 ? coat.calfBlue : coat.armor); }
+          if (!iv && b.u > 0.18 && (Math.sin(b.u * 34 - b.ny * 5) + 0.5 * Math.cos(b.u * 19 + b.ny * 7)) > lerp(0.15, 1.18, bio.maturity)) rp = coat.cream;
+          if (Math.abs(b.u - 0.185) * bio.bodyLen * fitScale < 2.2 && Math.abs(b.ny - 0.02) * b.activeR < 2.2) { setPx(px, py, [240, 175, 95]); continue; }
+          if (b.dist > b.activeR - 0.8) { setPx(px, py, rp[0]); continue; }
+          const nz = Math.sqrt(Math.max(0, 1 - (b.nx * b.nx + b.ny * b.ny)));
+          setPx(px, py, chooseShade(rp, 0.24 + 0.74 * Math.max(0, b.nx * light[0] + b.ny * light[1] + nz * light[2]), px, py)); continue;
+        }
+        for (const pt of parts) { if (pt.z >= 0) continue; const s = sampleChain(pt.pts, sx, sy); if (s) { setPx(px, py, shadeP(pt, s, px, py)); break; } }
+      }
+      applyOutlineBuf(buf, W, H);
+      const wyB = Math.round(waterY), dw = (px, y, c) => { if (y >= 1 && y < H - 1) setPx(px, y, c); };
+      for (let px = 0; px < W; px++) {
+        const sy = wyB + Math.round(Math.sin(px * 0.08 + loopTurn * 2) * 2.2 + Math.cos(px * 0.19 - loopTurn) * 0.9);
+        for (let py = Math.max(0, sy); py < H; py++) { const i = (py * W + px) * 4; if (py > sy && buf[i + 3] !== 0) { const dp = Math.min(1, (py - sy) / 36); buf[i] = (buf[i] * 0.30 + 12) | 0; buf[i + 1] = (buf[i + 1] * 0.50 + 34) | 0; buf[i + 2] = (buf[i + 2] * 0.65 + 58) | 0; buf[i + 3] = ((1 - dp * 0.78) * 185) | 0; } }
+        dw(px, sy, Math.sin(px * 0.14 + loopTurn * 2) > -0.10 ? coat.cream[3] : coat.calfBlue[3]); dw(px, sy + 1, coat.calfBlue[2]);
+        if (Math.cos(px * 0.09 + loopTurn) > -0.25) dw(px, sy + 6 + Math.round(Math.sin(px * 0.10 - loopTurn * 1.5) * 1.4), coat.calfBlue[2]);
+        if (Math.sin(px * 0.07 - loopTurn) > 0.05) dw(px, sy + 13 + Math.round(Math.cos(px * 0.08 + loopTurn) * 1.4), coat.calfBlue[1]);
+      }
+      const ss = lerp(0.45, 1.0, breachPower), drp = Math.round(lerp(20, 48, breachPower));
+      const ds = (cxS, ph) => {
+        const itn = Math.sin(ph * PI), sp = (16 + ph * 26) * ss, ht = 38 * itn * ss, rr = Math.round((12 + ph * 22) * ss);
+        for (let dx = -rr; dx <= rr; dx++) { const sx = Math.round(cxS) + dx; if (sx >= 1 && sx < W - 1 && (Math.abs(dx) % 2 === 0 || Math.abs(dx) > rr - 3)) setPx(sx, Math.max(1, Math.min(H - 2, wyB + Math.round(Math.sin(sx * 0.08 + loopTurn * 2) * 2.2))), coat.cream[3]); }
+        for (let k = 0; k < drp; k++) { const fk = (k / Math.max(drp - 1, 1)) * 2 - 1, jt = smoothNoise(fk * 7, ph * 5, 91 + k) * 8 * ss, sx = Math.round(cxS + fk * sp), sy = Math.round(waterY - ht * (1 - fk * fk * 0.68) - jt + ph * ph * 20 * ss); if (sx >= 1 && sx < W - 1 && sy >= 1 && sy < H - 1) setPx(sx, sy, k % 3 === 0 ? coat.cream[3] : (k % 3 === 1 ? coat.cream[2] : coat.calfBlue[3])); }
+      };
+      const [ex] = pathRaw(0), [en] = pathRaw(0.5);
+      if (t >= 0 && t <= 0.34) ds(ex, t / 0.34);
+      const es = Math.max(entryT - 0.16, 0.32); if (t >= es && t <= es + 0.36) ds(en, (t - es) / 0.36);
+      paintHudNative(buf, W, H, commits, coat);
+      return buf;
+    }
+
+    function renderViewBuffer(view, commits, coat, ph) {
+      if (view === "top") return { buf: renderTopBuffer(commits, coat, ph), w: NATIVE_W, h: NATIVE_H };
+      if (view === "dive") return { buf: renderDiveBuffer(commits, coat, ph), w: NATIVE_W, h: NATIVE_H };
+      if (view === "breach") return { buf: renderBreachBuffer(commits, coat, ph), w: 240, h: 300 };
+      return { buf: renderSideBuffer(commits, coat, ph), w: NATIVE_W, h: NATIVE_H };
+    }
+
+    let selectedView = "side";
     let primaryUser = "";
     let primaryCommits = 800;
     let primaryCoat = buildCoatFromColors();
@@ -637,6 +1090,36 @@
     let friendCommits = 350;
     let friendCoat = buildCoatFromColors([222, 165, 132], [49, 120, 198], [65, 184, 131]);
     let phase = 0;
+
+    function setSelectedView(v) {
+      selectedView = v;
+      document.querySelectorAll(".view-btn").forEach((btn) => {
+        const active = btn.dataset.view === v;
+        btn.className = active
+          ? "view-btn px-3 py-1 rounded-md text-xs font-semibold bg-[#1f6feb] text-white transition"
+          : "view-btn px-3 py-1 rounded-md text-xs font-semibold bg-[#21262d] border border-[#30363d] text-[#c9d1d9] hover:bg-[#30363d] transition";
+      });
+      document.querySelectorAll(".view-card").forEach((card) => {
+        const active = card.dataset.view === v;
+        card.className = active
+          ? "view-card text-left rounded-xl bg-[#0d1117] border-2 border-[#1f6feb] p-2.5 hover:border-[#58a6ff] transition"
+          : "view-card text-left rounded-xl bg-[#0d1117] border border-[#30363d] p-2.5 hover:border-[#58a6ff] transition";
+      });
+      const mainCv = document.getElementById("mainCanvas");
+      const friendCv = document.getElementById("friendCanvas");
+      if (v === "breach") {
+        mainCv.className = "h-[360px] w-auto";
+        friendCv.className = "h-[360px] w-auto";
+      } else {
+        mainCv.className = "w-full max-w-[820px] h-auto";
+        friendCv.className = "w-full max-w-[820px] h-auto";
+      }
+      updateSnippets();
+    }
+
+    document.querySelectorAll(".view-btn, .view-card").forEach((el) => {
+      el.addEventListener("click", () => setSelectedView(el.dataset.view));
+    });
 
     function updateSnippets() {
       const yaml = `name: Update Tulkun
@@ -653,20 +1136,26 @@ jobs:
   tulkun:
     runs-on: ubuntu-latest
     steps:
-      - uses: PramudithaN/git-tulkun@v1`;
+      - uses: PramudithaN/git-tulkun@v1
+        with:
+          view: ${selectedView}`;
 
       const userTag = primaryUser || "YOUR_USERNAME";
+      const embedW = selectedView === "breach" ? 280 : 640;
       const md = `<p align="center">
   <a href="https://github.com/PramudithaN/git-tulkun">
-    <img src="https://raw.githubusercontent.com/${userTag}/${userTag}/output/tulkun/tulkun.gif" width="640" alt="${userTag}'s git-tulkun" />
+    <img src="https://raw.githubusercontent.com/${userTag}/${userTag}/output/tulkun/tulkun.gif" width="${embedW}" alt="${userTag}'s git-tulkun" />
   </a>
 </p>`;
 
       document.getElementById("yamlCode").textContent = yaml;
       document.getElementById("mdCode").textContent = md;
-      document.getElementById("primaryCaption").textContent = primaryUser 
-        ? `@${primaryUser} (${getStageTitle(primaryCommits)} • ${primaryCommits} contributions)`
-        : `Demo Whale Preview (${getStageTitle(primaryCommits)} • ${primaryCommits} contributions)`;
+      document.getElementById("primaryCaption").textContent = primaryUser
+        ? `@${primaryUser} (${getStageTitle(primaryCommits)} • ${primaryCommits} contributions · view: ${selectedView})`
+        : `Demo Whale Preview (${getStageTitle(primaryCommits)} • ${primaryCommits} contributions · view: ${selectedView})`;
+      document.getElementById("allViewsMeta").textContent = primaryUser
+        ? `@${primaryUser} · ${primaryCommits} contributions`
+        : "Demo · 800 contributions";
     }
 
     function setLoaderVisible(isFriend, visible, login = "") {
@@ -835,9 +1324,16 @@ jobs:
       const tw = sctx.measureText(rightText).width;
       sctx.fillText(rightText, 1240 - tw, 60);
 
-      // Draw 1280x560 4x pixel-art canvas without smoothing
+      // Draw pixel-art canvas without smoothing (centered for portrait breach or full-width for landscape)
       sctx.imageSmoothingEnabled = false;
-      sctx.drawImage(document.getElementById("mainCanvas"), 0, 72, 1280, 560);
+      const srcCanvas = document.getElementById("mainCanvas");
+      if (selectedView === "breach") {
+        const boxH = 510;
+        const boxW = Math.round((srcCanvas.width * boxH) / srcCanvas.height);
+        sctx.drawImage(srcCanvas, Math.round((1280 - boxW) / 2), 92, boxW, boxH);
+      } else {
+        sctx.drawImage(srcCanvas, 0, 72, 1280, 560);
+      }
 
       // Bottom-right stage progression indicator
       const stages = ["1. Calf", "2. Yearling", "3. Adolescent", "4. Mature", "5. Bull"];
@@ -851,16 +1347,24 @@ jobs:
       }
 
       const a = document.createElement("a");
-      a.download = `${primaryUser || "demo"}-tulkun-share-card.png`;
-      a.href = shareCanvas.toDataURL("image/png");
+      a.download = `${primaryUser || "demo"}-tulkun-share-card.webp`;
+      a.href = shareCanvas.toDataURL("image/webp", 1.0);
       a.click();
     });
 
     function animate() {
       phase += 0.12;
-      renderTulkunHiRes(document.getElementById("mainCanvas"), primaryCommits, primaryCoat, phase);
+      const mainRes = renderViewBuffer(selectedView, primaryCommits, primaryCoat, phase);
+      upscaleToCanvas(document.getElementById("mainCanvas"), mainRes.buf, mainRes.w, mainRes.h, selectedView === "breach" ? 2 : 4);
+
+      upscaleToCanvas(document.getElementById("miniSide"), renderSideBuffer(primaryCommits, primaryCoat, phase), NATIVE_W, NATIVE_H, 1);
+      upscaleToCanvas(document.getElementById("miniDive"), renderDiveBuffer(primaryCommits, primaryCoat, phase), NATIVE_W, NATIVE_H, 1);
+      upscaleToCanvas(document.getElementById("miniTop"), renderTopBuffer(primaryCommits, primaryCoat, phase), NATIVE_W, NATIVE_H, 1);
+      upscaleToCanvas(document.getElementById("miniBreach"), renderBreachBuffer(primaryCommits, primaryCoat, phase), 240, 300, 1);
+
       if (friendUser) {
-        renderTulkunHiRes(document.getElementById("friendCanvas"), friendCommits, friendCoat, phase + 1.2);
+        const friendRes = renderViewBuffer(selectedView, friendCommits, friendCoat, phase + 1.2);
+        upscaleToCanvas(document.getElementById("friendCanvas"), friendRes.buf, friendRes.w, friendRes.h, selectedView === "breach" ? 2 : 4);
       }
       setTimeout(() => requestAnimationFrame(animate), 66);
     }
