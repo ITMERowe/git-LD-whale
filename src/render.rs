@@ -1489,7 +1489,7 @@ fn render_breach_frame(
     let fit_scale = (f64::from(w) * 0.72 / bio.body_len).min(1.0);
     let breach_power = bio.growth.powf(1.15);
     let roll = (loop_turn - 0.35).sin() * 0.35;
-    let (spine, parts, exit_x, entry_x, entry_t) = build_breach_pose(
+    let (spine, parts, exit_x, entry_x, exit_t, entry_t) = build_breach_pose(
         &bio,
         t,
         f64::from(w),
@@ -1649,6 +1649,7 @@ fn render_breach_frame(
         loop_turn,
         exit_x,
         entry_x,
+        exit_t,
         entry_t,
         breach_power,
         coat,
@@ -1668,19 +1669,46 @@ fn render_breach_frame(
 /// - Wide, natural ballistic arc whose jump height, leap width, and dive depth scale by `breach_power`
 ///   (`0.0` gentle surface hop for Stage 1 baby calves up to `1.0` towering full breach for Stage 5 bulls).
 fn breach_path_raw(phase: f64, w: f64, h: f64, water_y: f64, breach_power: f64) -> (f64, f64) {
-    let theta = (phase.rem_euclid(1.0) + 0.75) * TAU;
+    let p = phase.rem_euclid(1.0);
     let cx = w * 0.50;
-    let rx = w * lerp(0.18, 0.32, breach_power);
-    let jump_h = h * lerp(0.12, 0.42, breach_power);
-    let dive_d = h * lerp(0.14, 0.24, breach_power);
-    let x = cx - rx * theta.cos();
-    let sin_t = theta.sin();
-    let y = if sin_t >= 0.0 {
-        water_y - sin_t.powf(0.95) * jump_h
+    let rx = w * lerp(0.18, 0.30, breach_power);
+    let jump_h = h * lerp(0.14, 0.42, breach_power);
+    let dive_d = h * lerp(0.15, 0.23, breach_power);
+    let deep_y = water_y + dive_d;
+
+    if p < 0.30 {
+        let u = p / 0.30;
+        let x = lerp(cx + rx * 0.72, cx - rx * 0.72, u);
+        let y = deep_y + (u * TAU).sin() * (dive_d * 0.08);
+        (x, y)
+    } else if p < 0.44 {
+        let u = (p - 0.30) / 0.14;
+        cubic_bezier_2d(
+            (cx - rx * 0.72, deep_y),
+            (cx - rx * 1.10, deep_y),
+            (cx - rx * 1.05, water_y + dive_d * 0.35),
+            (cx - rx * 0.88, water_y),
+            u,
+        )
+    } else if p < 0.78 {
+        let u = (p - 0.44) / 0.34;
+        cubic_bezier_2d(
+            (cx - rx * 0.88, water_y),
+            (cx - rx * 0.54, water_y - jump_h * 1.32),
+            (cx + rx * 0.54, water_y - jump_h * 1.32),
+            (cx + rx * 0.88, water_y),
+            u,
+        )
     } else {
-        water_y + (-sin_t).powf(0.62) * dive_d
-    };
-    (x, y)
+        let u = (p - 0.78) / 0.22;
+        cubic_bezier_2d(
+            (cx + rx * 0.88, water_y),
+            (cx + rx * 1.08, water_y + dive_d * 0.45),
+            (cx + rx * 1.10, deep_y),
+            (cx + rx * 0.72, deep_y),
+            u,
+        )
+    }
 }
 
 /// Arc-length lookup table for `breach_path_raw` so spine nodes are spaced by exact pixel distance
@@ -1689,6 +1717,7 @@ struct BreachArcTable {
     pts: Vec<(f64, f64)>,
     cum_len: Vec<f64>,
     total_len: f64,
+    exit_t: f64,
     entry_t: f64,
 }
 
@@ -1708,11 +1737,15 @@ impl BreachArcTable {
             cum_len.push(total);
             prev = p;
         }
-        let entry_t = cum_len[(3 * N) / 4] / total.max(1e-6);
+        let exit_idx = ((N as f64) * 0.44).round() as usize;
+        let entry_idx = ((N as f64) * 0.78).round() as usize;
+        let exit_t = cum_len[exit_idx] / total.max(1e-6);
+        let entry_t = cum_len[entry_idx] / total.max(1e-6);
         Self {
             pts,
             cum_len,
             total_len: total,
+            exit_t,
             entry_t,
         }
     }
@@ -1742,7 +1775,7 @@ fn build_breach_pose(
     water_y: f64,
     fit_scale: f64,
     roll: f64,
-) -> (Vec<SpineNode>, Vec<AppendagePart>, f64, f64, f64) {
+) -> (Vec<SpineNode>, Vec<AppendagePart>, f64, f64, f64, f64) {
     let body_len = bio.body_len * fit_scale;
     let max_radius = bio.max_radius * fit_scale;
     let n_pts = (body_len.round() as usize).max(40);
@@ -2005,9 +2038,9 @@ fn build_breach_pose(
     }
 
     parts.sort_by_key(|p| -p.z);
-    let (exit_x, _) = breach_path_raw(0.25, w, h, water_y, breach_power);
-    let (entry_x, _) = breach_path_raw(0.75, w, h, water_y, breach_power);
-    (spine, parts, exit_x, entry_x, arc.entry_t)
+    let (exit_x, _) = breach_path_raw(0.44, w, h, water_y, breach_power);
+    let (entry_x, _) = breach_path_raw(0.78, w, h, water_y, breach_power);
+    (spine, parts, exit_x, entry_x, arc.exit_t, arc.entry_t)
 }
 
 fn shade_breach_part(
@@ -2070,6 +2103,7 @@ fn paint_breach_water_and_splash(
     loop_turn: f64,
     exit_x: f64,
     entry_x: f64,
+    exit_t: f64,
     entry_t: f64,
     breach_power: f64,
     coat: &TulkunCoat,
@@ -2172,12 +2206,12 @@ fn paint_breach_water_and_splash(
         }
     };
 
-    let exit_start = (entry_t * 0.33 - 0.04).max(0.0);
-    let splash_dur = 0.28;
+    let exit_start = (exit_t - 0.04).max(0.0);
+    let splash_dur = 0.26;
     if t >= exit_start && t <= exit_start + splash_dur {
         draw_splash(rgba_pixels, exit_x, (t - exit_start) / splash_dur);
     }
-    let entry_start = (entry_t - 0.05).max(0.45);
+    let entry_start = (entry_t - 0.04).max(0.45);
     if t >= entry_start && t <= entry_start + splash_dur {
         draw_splash(rgba_pixels, entry_x, (t - entry_start) / splash_dur);
     }
