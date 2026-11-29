@@ -1484,7 +1484,7 @@ fn render_breach_frame(
 
     let t = f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT);
     let loop_turn = TAU * t;
-    let water_y = f64::from(h) * 0.68;
+    let water_y = f64::from(h) * 0.62;
 
     let fit_scale = (f64::from(w) * 0.72 / bio.body_len).min(1.0);
     let breach_power = bio.growth.powf(1.15);
@@ -1668,17 +1668,17 @@ fn render_breach_frame(
 /// - Wide, natural ballistic arc whose jump height, leap width, and dive depth scale by `breach_power`
 ///   (`0.0` gentle surface hop for Stage 1 baby calves up to `1.0` towering full breach for Stage 5 bulls).
 fn breach_path_raw(phase: f64, w: f64, h: f64, water_y: f64, breach_power: f64) -> (f64, f64) {
-    let theta = phase.rem_euclid(1.0) * TAU;
+    let theta = (phase.rem_euclid(1.0) + 0.75) * TAU;
     let cx = w * 0.50;
     let rx = w * lerp(0.18, 0.32, breach_power);
-    let jump_h = h * lerp(0.12, 0.44, breach_power);
-    let dive_d = h * lerp(0.08, 0.17, breach_power);
+    let jump_h = h * lerp(0.12, 0.42, breach_power);
+    let dive_d = h * lerp(0.14, 0.24, breach_power);
     let x = cx - rx * theta.cos();
     let sin_t = theta.sin();
     let y = if sin_t >= 0.0 {
         water_y - sin_t.powf(0.95) * jump_h
     } else {
-        water_y + (-sin_t).powf(0.95) * dive_d
+        water_y + (-sin_t).powf(0.62) * dive_d
     };
     (x, y)
 }
@@ -1708,7 +1708,7 @@ impl BreachArcTable {
             cum_len.push(total);
             prev = p;
         }
-        let entry_t = cum_len[N / 2] / total.max(1e-6);
+        let entry_t = cum_len[(3 * N) / 4] / total.max(1e-6);
         Self {
             pts,
             cum_len,
@@ -2005,8 +2005,8 @@ fn build_breach_pose(
     }
 
     parts.sort_by_key(|p| -p.z);
-    let (exit_x, _) = breach_path_raw(0.0, w, h, water_y, breach_power);
-    let (entry_x, _) = breach_path_raw(0.5, w, h, water_y, breach_power);
+    let (exit_x, _) = breach_path_raw(0.25, w, h, water_y, breach_power);
+    let (entry_x, _) = breach_path_raw(0.75, w, h, water_y, breach_power);
     (spine, parts, exit_x, entry_x, arc.entry_t)
 }
 
@@ -2087,8 +2087,8 @@ fn paint_breach_water_and_splash(
             let pyi = py as i32;
             let idx = (py * w + px) as usize;
             if pyi > surf_y && rgba_pixels[idx][3] != 0 {
-                let depth = ((f64::from(pyi - surf_y)) / 36.0).clamp(0.0, 1.0);
-                let alpha = ((1.0 - depth * 0.78) * 185.0) as u8;
+                let depth = ((f64::from(pyi - surf_y)) / 42.0).clamp(0.0, 1.0);
+                let alpha = ((1.0 - depth * 0.82) * 195.0) as u8;
                 let [r, g, b, _] = rgba_pixels[idx];
                 rgba_pixels[idx] = [
                     (f64::from(r) * 0.30 + 12.0) as u8,
@@ -2172,13 +2172,14 @@ fn paint_breach_water_and_splash(
         }
     };
 
-    if (0.0..0.34).contains(&t) {
-        draw_splash(rgba_pixels, exit_x, t / 0.34);
+    let exit_start = (entry_t * 0.33 - 0.04).max(0.0);
+    let splash_dur = 0.28;
+    if t >= exit_start && t <= exit_start + splash_dur {
+        draw_splash(rgba_pixels, exit_x, (t - exit_start) / splash_dur);
     }
-    let entry_start = (entry_t - 0.16).max(0.32);
-    let entry_dur = 0.36;
-    if t >= entry_start && t <= entry_start + entry_dur {
-        draw_splash(rgba_pixels, entry_x, (t - entry_start) / entry_dur);
+    let entry_start = (entry_t - 0.05).max(0.45);
+    if t >= entry_start && t <= entry_start + splash_dur {
+        draw_splash(rgba_pixels, entry_x, (t - entry_start) / splash_dur);
     }
 }
 

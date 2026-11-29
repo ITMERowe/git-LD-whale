@@ -1098,16 +1098,17 @@
     }
 
     function renderBreachBuffer(commits, coat, phase) {
-      const W = 240, H = 300, TAU = Math.PI * 2, PI = Math.PI, waterY = H * 0.68;
+      const W = 240, H = 300, TAU = Math.PI * 2, PI = Math.PI, waterY = H * 0.62;
       const bio = getBio(commits), t = ((phase / TAU) % 1 + 1) % 1, loopTurn = t * TAU;
       const fitScale = Math.min((W * 0.72) / bio.bodyLen, 1), breachPower = Math.pow(bio.g, 1.15);
       const pathRaw = (p) => {
-        const th = (((p % 1) + 1) % 1) * TAU, rx = W * lerp(0.18, 0.32, breachPower), jh = H * lerp(0.12, 0.44, breachPower), dd = H * lerp(0.08, 0.17, breachPower), st = Math.sin(th);
-        return [W * 0.50 - rx * Math.cos(th), st >= 0 ? waterY - Math.pow(st, 0.95) * jh : waterY + Math.pow(-st, 0.95) * dd];
+        const th = ((((p % 1) + 1) % 1) + 0.75) * TAU, rx = W * lerp(0.18, 0.32, breachPower), jh = H * lerp(0.12, 0.42, breachPower), dd = H * lerp(0.14, 0.24, breachPower), st = Math.sin(th);
+        return [W * 0.50 - rx * Math.cos(th), st >= 0 ? waterY - Math.pow(st, 0.95) * jh : waterY + Math.pow(-st, 0.62) * dd];
       };
       const N = 160, pts = [], cum = [0]; let tot = 0, prev = pathRaw(0); pts.push(prev);
       for (let i = 1; i <= N; i++) { const p = pathRaw(i / N); tot += Math.hypot(p[0] - prev[0], p[1] - prev[1]); pts.push(p); cum.push(tot); prev = p; }
-      const entryT = cum[N >> 1] / Math.max(tot, 1e-6);
+      const exitT = cum[N >> 2] / Math.max(tot, 1e-6);
+      const entryT = cum[(3 * N) >> 2] / Math.max(tot, 1e-6);
       const atDist = (dist) => { const d = ((dist % tot) + tot) % tot; let lo = 0, hi = N - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cum[m] <= d) lo = m; else hi = m - 1; } const f = (d - cum[lo]) / Math.max(cum[lo + 1] - cum[lo], 1e-6); return [lerp(pts[lo][0], pts[lo + 1][0], f), lerp(pts[lo][1], pts[lo + 1][1], f)]; };
       const bodyLen = bio.bodyLen * fitScale, mr = bio.maxRadius * fitScale, nPts = Math.max(Math.round(bodyLen), 40), spine = [], headD = t * tot;
       for (let i = 0; i < nPts; i++) {
@@ -1161,7 +1162,7 @@
       const wyB = Math.round(waterY), dw = (px, y, c) => { if (y >= 1 && y < H - 1) setPx(px, y, c); };
       for (let px = 0; px < W; px++) {
         const sy = wyB + Math.round(Math.sin(px * 0.08 + loopTurn * 2) * 2.2 + Math.cos(px * 0.19 - loopTurn) * 0.9);
-        for (let py = Math.max(0, sy); py < H; py++) { const i = (py * W + px) * 4; if (py > sy && buf[i + 3] !== 0) { const dp = Math.min(1, (py - sy) / 36); buf[i] = (buf[i] * 0.30 + 12) | 0; buf[i + 1] = (buf[i + 1] * 0.50 + 34) | 0; buf[i + 2] = (buf[i + 2] * 0.65 + 58) | 0; buf[i + 3] = ((1 - dp * 0.78) * 185) | 0; } }
+        for (let py = Math.max(0, sy); py < H; py++) { const i = (py * W + px) * 4; if (py > sy && buf[i + 3] !== 0) { const dp = Math.min(1, (py - sy) / 42); buf[i] = (buf[i] * 0.30 + 12) | 0; buf[i + 1] = (buf[i + 1] * 0.50 + 34) | 0; buf[i + 2] = (buf[i + 2] * 0.65 + 58) | 0; buf[i + 3] = ((1 - dp * 0.82) * 195) | 0; } }
         dw(px, sy, Math.sin(px * 0.14 + loopTurn * 2) > -0.10 ? coat.cream[3] : coat.calfBlue[3]); dw(px, sy + 1, coat.calfBlue[2]);
         if (Math.cos(px * 0.09 + loopTurn) > -0.25) dw(px, sy + 6 + Math.round(Math.sin(px * 0.10 - loopTurn * 1.5) * 1.4), coat.calfBlue[2]);
         if (Math.sin(px * 0.07 - loopTurn) > 0.05) dw(px, sy + 13 + Math.round(Math.cos(px * 0.08 + loopTurn) * 1.4), coat.calfBlue[1]);
@@ -1172,9 +1173,10 @@
         for (let dx = -rr; dx <= rr; dx++) { const sx = Math.round(cxS) + dx; if (sx >= 1 && sx < W - 1 && (Math.abs(dx) % 2 === 0 || Math.abs(dx) > rr - 3)) setPx(sx, Math.max(1, Math.min(H - 2, wyB + Math.round(Math.sin(sx * 0.08 + loopTurn * 2) * 2.2))), coat.cream[3]); }
         for (let k = 0; k < drp; k++) { const fk = (k / Math.max(drp - 1, 1)) * 2 - 1, jt = smoothNoise(fk * 7, ph * 5, 91 + k) * 8 * ss, sx = Math.round(cxS + fk * sp), sy = Math.round(waterY - ht * (1 - fk * fk * 0.68) - jt + ph * ph * 20 * ss); if (sx >= 1 && sx < W - 1 && sy >= 1 && sy < H - 1) setPx(sx, sy, k % 3 === 0 ? coat.cream[3] : (k % 3 === 1 ? coat.cream[2] : coat.calfBlue[3])); }
       };
-      const [ex] = pathRaw(0), [en] = pathRaw(0.5);
-      if (t >= 0 && t <= 0.34) ds(ex, t / 0.34);
-      const es = Math.max(entryT - 0.16, 0.32); if (t >= es && t <= es + 0.36) ds(en, (t - es) / 0.36);
+      const [ex] = pathRaw(0.25), [en] = pathRaw(0.75);
+      const exS = Math.max(exitT - 0.04, 0), sDur = 0.28;
+      if (t >= exS && t <= exS + sDur) ds(ex, (t - exS) / sDur);
+      const es = Math.max(entryT - 0.05, 0.45); if (t >= es && t <= es + sDur) ds(en, (t - es) / sDur);
       paintHudNative(buf, W, H, commits, coat);
       return buf;
     }
