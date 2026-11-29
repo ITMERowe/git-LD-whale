@@ -1364,8 +1364,15 @@ fn render_breach_frame(
     let fit_scale = (f64::from(w) * 0.72 / bio.body_len).min(1.0);
     let breach_power = bio.growth.powf(1.15);
     let roll = (loop_turn - 0.35).sin() * 0.35;
-    let (spine, parts, exit_x, entry_x, entry_t) =
-        build_breach_pose(&bio, t, f64::from(w), f64::from(h), water_y, fit_scale, roll);
+    let (spine, parts, exit_x, entry_x, entry_t) = build_breach_pose(
+        &bio,
+        t,
+        f64::from(w),
+        f64::from(h),
+        water_y,
+        fit_scale,
+        roll,
+    );
 
     let mut min_x = w as usize;
     let mut min_y = h as usize;
