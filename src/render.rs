@@ -15,10 +15,10 @@ pub const FRAME_HEIGHT_PIXELS: u32 = 140;
 pub const BREACH_WIDTH_PIXELS: u32 = 240;
 /// Native portrait canvas height for `CameraView::Breach` (exported at 2x scale = 600px).
 pub const BREACH_HEIGHT_PIXELS: u32 = 300;
-/// Animation frame rate (15 FPS).
-pub const FRAMES_PER_SECOND: u32 = 15;
-/// Total frames in one seamless deep-ocean swimming loop (75 frames = 5.0 seconds per slow cycle).
-pub const LOOP_FRAME_COUNT: u32 = 48;
+/// Animation frame rate (25 FPS = exact 40ms / 4cs per GIF frame for smooth playback).
+pub const FRAMES_PER_SECOND: u32 = 25;
+/// Total frames in one seamless deep-ocean swimming loop (75 frames = 3.0 seconds at 25 FPS).
+pub const LOOP_FRAME_COUNT: u32 = 75;
 
 pub const OUTLINE_COLOR: [u8; 4] = [15, 18, 26, 255];
 
@@ -400,7 +400,18 @@ pub fn render_swim_frame(
         }
     }
 
+    let side_blades = build_side_blades(&spine, &bio, loop_turn, fit_scale);
+    for (_, blade) in &side_blades {
+        for p in &blade.bbox_pts {
+            min_x = min_x.min((p.x - 3.0).floor().max(1.0) as usize);
+            min_y = min_y.min((p.y - 3.0).floor().max(1.0) as usize);
+            max_x = max_x.max(((p.x + 3.0).ceil() as usize).min(w as usize - 2));
+            max_y = max_y.max(((p.y + 3.0).ceil() as usize).min(h as usize - 2));
+        }
+    }
+
     let light = [-0.30, -0.62, 0.72];
+    let is_calf = bio.maturity < 0.36;
 
     let shade_part = |part: &AppendagePart, s: &SampleHit, px: u32, py: u32| -> [u8; 4] {
         let is_rim = s.dist > s.active_r - 0.7 && s.active_r > 1.6;
@@ -455,11 +466,20 @@ pub fn render_swim_frame(
             let p_idx = py * (w as usize) + px;
 
             let mut painted = false;
-            for part in parts.iter().filter(|p| p.z > 0) {
-                if let Some(s) = sample_chain(&part.pts, sx, sy) {
-                    rgba_pixels[p_idx] = shade_part(part, &s, px as u32, py as u32);
+            for (kind, blade) in side_blades.iter().filter(|(_, b)| b.z > 0) {
+                if let Some(bh) = sample_curved_blade(blade, sx, sy) {
+                    rgba_pixels[p_idx] = shade_side_blade(*kind, &bh, is_calf, coat, px as u32, py as u32);
                     painted = true;
                     break;
+                }
+            }
+            if !painted {
+                for part in parts.iter().filter(|p| p.z > 0) {
+                    if let Some(s) = sample_chain(&part.pts, sx, sy) {
+                        rgba_pixels[p_idx] = shade_part(part, &s, px as u32, py as u32);
+                        painted = true;
+                        break;
+                    }
                 }
             }
             if painted {
@@ -549,10 +569,20 @@ pub fn render_swim_frame(
                 continue;
             }
 
-            for part in parts.iter().filter(|p| p.z < 0) {
-                if let Some(s) = sample_chain(&part.pts, sx, sy) {
-                    rgba_pixels[p_idx] = shade_part(part, &s, px as u32, py as u32);
+            let mut painted_bg = false;
+            for (kind, blade) in side_blades.iter().filter(|(_, b)| b.z < 0) {
+                if let Some(bh) = sample_curved_blade(blade, sx, sy) {
+                    rgba_pixels[p_idx] = shade_side_blade(*kind, &bh, is_calf, coat, px as u32, py as u32);
+                    painted_bg = true;
                     break;
+                }
+            }
+            if !painted_bg {
+                for part in parts.iter().filter(|p| p.z < 0) {
+                    if let Some(s) = sample_chain(&part.pts, sx, sy) {
+                        rgba_pixels[p_idx] = shade_part(part, &s, px as u32, py as u32);
+                        break;
+                    }
                 }
             }
         }
@@ -588,6 +618,206 @@ pub fn render_swim_frame(
         width: w,
         height: h,
         rgba_pixels,
+    }
+}
+
+fn build_side_blades(
+    spine: &[SpineNode],
+    bio: &TulkunBiology,
+    phase: f64,
+    fit_scale: f64,
+) -> Vec<(PartKind, CurvedBlade)> {
+    let mr = bio.max_radius * fit_scale;
+    let stub = ((bio.fin_stubbiness - 0.52) / 0.64).clamp(0.0, 1.0);
+    let flap = (phase - 0.65).sin() * mr * 0.48;
+    let aux_flap = (phase - 0.95).cos() * mr * 0.24;
+    let fl_whip = (phase - 2.05).cos() * 0.14;
+    let mut out = Vec::with_capacity(5);
+
+    // 1. Foreground sweeping pectoral scythe-wing (matches Dive fin structure)
+    let (mx, my, _, _, mrb, mtx, mty, mnx) = spine_frame_at(spine, 0.37);
+    let (vnx, vny) = (mnx, mtx);
+    let wl = mr * lerp(1.95, 3.65, stub);
+    let near_wing = build_curved_blade(
+        (mx + vnx * mrb * 0.22, my + vny * mrb * 0.22),
+        (
+            mx + mtx * wl * 0.22 + vnx * (wl * 0.32 + flap * 0.25),
+            my + mty * wl * 0.22 + vny * (wl * 0.32 + flap * 0.25),
+        ),
+        (
+            mx + mtx * wl * 0.64 + vnx * (wl * 0.64 + flap * 0.60),
+            my + mty * wl * 0.64 + vny * (wl * 0.64 + flap * 0.60),
+        ),
+        (
+            mx + mtx * wl * 1.02 + vnx * (wl * 0.82 + flap * 0.88),
+            my + mty * wl * 1.02 + vny * (wl * 0.82 + flap * 0.88),
+        ),
+        |s| leaf_half_profile(s, mr * 0.26, mr * lerp(0.36, 0.50, stub), 0.34, 0.12),
+        |s| leaf_half_profile(s, mr * 0.20, mr * lerp(0.28, 0.38, stub), 0.28, 0.10),
+        4,
+        0.5,
+    );
+    out.push((PartKind::MainWing, near_wing));
+
+    // 2. Curved opercular fin
+    let (ox, oy, _, _, orb, otx, oty, onx) = spine_frame_at(spine, 0.24);
+    let (ovx, ovy) = (onx, otx);
+    let op_len = mr * lerp(0.95, 1.48, stub);
+    let op_fin = build_curved_blade(
+        (ox + ovx * orb * 0.32, oy + ovy * orb * 0.32),
+        (
+            ox + otx * op_len * 0.25 + ovx * (orb * 0.35 + op_len * 0.45 + aux_flap * 0.3),
+            oy + oty * op_len * 0.25 + ovy * (orb * 0.35 + op_len * 0.45 + aux_flap * 0.3),
+        ),
+        (
+            ox + otx * op_len * 0.58 + ovx * (orb * 0.30 + op_len * 0.80 + aux_flap * 0.7),
+            oy + oty * op_len * 0.58 + ovy * (orb * 0.30 + op_len * 0.80 + aux_flap * 0.7),
+        ),
+        (
+            ox + otx * op_len * 0.84 + ovx * (orb * 0.20 + op_len * 0.96 + aux_flap),
+            oy + oty * op_len * 0.84 + ovy * (orb * 0.20 + op_len * 0.96 + aux_flap),
+        ),
+        |s| leaf_half_profile(s, mr * 0.16, mr * 0.26, 0.42, 0.14),
+        |s| leaf_half_profile(s, mr * 0.12, mr * 0.20, 0.38, 0.12),
+        3,
+        0.3,
+    );
+    out.push((PartKind::Opercular, op_fin));
+
+    // 3. Foreshortened far-side pectoral wing behind the torso (matches Dive dorsal far wing)
+    if bio.maturity > 0.20 {
+        let (fx, fy, _, frt, _, ftx, fty, fnx) = spine_frame_at(spine, 0.33);
+        let (fvx, fvy) = (-fnx, -ftx);
+        let fwl = wl * 0.62;
+        let far_wing = build_curved_blade(
+            (fx + fvx * frt * 0.30, fy + fvy * frt * 0.30),
+            (
+                fx + ftx * fwl * 0.24 + fvx * (fwl * 0.36 - flap * 0.2),
+                fy + fty * fwl * 0.24 + fvy * (fwl * 0.36 - flap * 0.2),
+            ),
+            (
+                fx + ftx * fwl * 0.65 + fvx * (fwl * 0.56 - flap * 0.4),
+                fy + fty * fwl * 0.65 + fvy * (fwl * 0.56 - flap * 0.4),
+            ),
+            (
+                fx + ftx * fwl * 0.98 + fvx * (fwl * 0.62 - flap * 0.5),
+                fy + fty * fwl * 0.98 + fvy * (fwl * 0.62 - flap * 0.5),
+            ),
+            |s| leaf_half_profile(s, mr * 0.18, mr * 0.32, 0.36, 0.12),
+            |s| leaf_half_profile(s, mr * 0.16, mr * 0.26, 0.32, 0.10),
+            -2,
+            0.4,
+        );
+        out.push((PartKind::AuxFlipper, far_wing));
+    }
+
+    // 4. Broad curved caudal tail flukes trailing behind the peduncle
+    let (tx, ty, _, _, _, t_dir_x, t_dir_y, _) = spine_frame_at(spine, 0.95);
+    let base_ang = t_dir_y.atan2(t_dir_x);
+    for (idx, (a_off, curve, len_f, z)) in [
+        (-0.48 + fl_whip, -0.20, 2.30, -1),
+        (0.28 + fl_whip, 0.24, 2.45, 2),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let a1 = base_ang + a_off;
+        let a2 = a1 + curve;
+        let flen = mr * lerp(1.65, 2.55, stub) * (len_f / 2.4);
+        let d1 = (a1.cos(), a1.sin());
+        let dm = (((a1 + a2) * 0.5).cos(), ((a1 + a2) * 0.5).sin());
+        let d2 = (a2.cos(), a2.sin());
+        let blade = build_curved_blade(
+            (tx, ty),
+            (tx + d1.0 * flen * 0.34, ty + d1.1 * flen * 0.34),
+            (tx + dm.0 * flen * 0.70, ty + dm.1 * flen * 0.70),
+            (tx + d2.0 * flen, ty + d2.1 * flen),
+            |s| {
+                leaf_half_profile(s, mr * 0.11, mr * lerp(0.24, 0.34, stub), 0.56, 0.24)
+                    .max(if s < 0.92 { 0.65 } else { 0.40 })
+            },
+            |s| {
+                leaf_half_profile(s, mr * 0.09, mr * lerp(0.20, 0.28, stub), 0.54, 0.24)
+                    .max(if s < 0.92 { 0.62 } else { 0.40 })
+            },
+            z,
+            idx as f64,
+        );
+        out.push((PartKind::Fluke, blade));
+    }
+
+    out
+}
+
+fn shade_side_blade(
+    kind: PartKind,
+    hit: &BladeHit,
+    is_calf: bool,
+    coat: &TulkunCoat,
+    px: u32,
+    py: u32,
+) -> [u8; 4] {
+    match kind {
+        PartKind::MainWing => {
+            let is_trim = hit.norm_lat > 0.22 || hit.norm_lat < -0.58 || hit.s > 0.72;
+            let ramp = if is_trim {
+                &coat.cream
+            } else if is_calf {
+                &coat.belly
+            } else {
+                &coat.armor
+            };
+            let mut br = if is_trim {
+                0.62 + 0.32 * (1.0 - hit.norm_lat.abs())
+            } else {
+                0.22 + 0.36 * (1.0 - hit.norm_lat.abs())
+            };
+            if hit.edge_dist < 0.85 && !is_trim {
+                br *= 0.72;
+            }
+            choose_shade(ramp, br, px, py)
+        }
+        PartKind::Opercular => {
+            let is_trim = hit.s > 0.52 || hit.norm_lat > 0.30;
+            let ramp = if is_trim {
+                &coat.cream
+            } else if is_calf {
+                &coat.belly
+            } else {
+                &coat.armor
+            };
+            let br = if is_trim {
+                0.62 + 0.30 * hit.s
+            } else {
+                0.26 + 0.32 * (1.0 - hit.norm_lat.abs())
+            };
+            choose_shade(ramp, br, px, py)
+        }
+        PartKind::AuxFlipper => {
+            let ramp = if is_calf { &coat.belly } else { &coat.armor };
+            choose_shade(ramp, 0.18 + 0.18 * (1.0 - hit.norm_lat.abs()), px, py)
+        }
+        PartKind::Fluke => {
+            let ramp = if is_calf {
+                if hit.s < 0.25 && hit.norm_lat.abs() < 0.30 {
+                    &coat.belly
+                } else {
+                    &coat.cream
+                }
+            } else if hit.s > 0.70 && hit.edge_dist < 1.3 {
+                &coat.cream
+            } else {
+                &coat.armor
+            };
+            let br = if is_calf {
+                0.58 + 0.32 * (1.0 - hit.norm_lat.abs())
+            } else {
+                0.22 + 0.32 * (1.0 - hit.norm_lat.abs())
+            };
+            choose_shade(ramp, br, px, py)
+        }
+        PartKind::CrimsonScoop => choose_shade(&coat.crest_core, 0.45, px, py),
+        PartKind::Kuru => choose_shade(&coat.belly, 0.52, px, py),
     }
 }
 
@@ -827,34 +1057,8 @@ fn build_pose_geometry(
             });
         }
     } else {
-        let op_root = get_pt(0.24);
-        let op_len = max_radius * 1.15 * fin_scale;
-        parts.push(AppendagePart {
-            z: 3,
-            kind: PartKind::Opercular,
-            pts: vec![
-                pt_node(
-                    op_root.x,
-                    op_root.y + op_root.r_bot * 0.35,
-                    max_radius * 0.28,
-                    0.0,
-                ),
-                pt_node(
-                    op_root.x - dir * op_len * 0.35,
-                    op_root.y + op_root.r_bot * 0.35 + op_len * 0.65 + aux_flap * 0.5,
-                    max_radius * 0.22,
-                    0.5,
-                ),
-                pt_node(
-                    op_root.x - dir * op_len * 0.55,
-                    op_root.y + op_root.r_bot * 0.35 + op_len * 0.95 + aux_flap,
-                    1.1,
-                    1.0,
-                ),
-            ],
-        });
-
         if bio.kuru_scale > 0.05 {
+            let op_root = get_pt(0.24);
             let k_end = get_pt(0.44);
             parts.push(AppendagePart {
                 z: 2,
@@ -877,73 +1081,11 @@ fn build_pose_geometry(
             });
         }
 
-        let main_root = get_pt(0.38);
-        let wing_len = max_radius * 3.55 * fin_scale;
-        parts.push(AppendagePart {
-            z: 4,
-            kind: PartKind::MainWing,
-            pts: vec![
-                pt_node(
-                    main_root.x,
-                    main_root.y + main_root.r_bot * 0.22,
-                    max_radius * 0.42,
-                    0.0,
-                ),
-                pt_node(
-                    main_root.x - dir * wing_len * 0.36,
-                    main_root.y + wing_len * 0.28 + wing_flap * 0.35,
-                    max_radius * 0.36,
-                    0.33,
-                ),
-                pt_node(
-                    main_root.x - dir * wing_len * 0.72,
-                    main_root.y + wing_len * 0.54 + wing_flap * 0.75,
-                    max_radius * 0.24,
-                    0.66,
-                ),
-                pt_node(
-                    main_root.x - dir * wing_len * 1.02,
-                    main_root.y + wing_len * 0.72 + wing_flap * 1.15,
-                    1.1,
-                    1.0,
-                ),
-            ],
-        });
-
-        if bio.maturity > 0.22 {
-            let v_root = get_pt(0.45);
-            let v_len = max_radius * 1.85 * fin_scale * bio.maturity;
-            parts.push(AppendagePart {
-                z: -2,
-                kind: PartKind::AuxFlipper,
-                pts: vec![
-                    pt_node(
-                        v_root.x,
-                        v_root.y + v_root.r_bot * 0.75,
-                        max_radius * 0.30,
-                        0.0,
-                    ),
-                    pt_node(
-                        v_root.x - dir * (v_len * 0.12 - aux_flap * 0.3),
-                        v_root.y + v_root.r_bot * 0.75 + v_len * 0.65,
-                        max_radius * 0.22,
-                        0.5,
-                    ),
-                    pt_node(
-                        v_root.x - dir * (v_len * 0.24 - aux_flap * 0.6),
-                        v_root.y + v_root.r_bot * 0.75 + v_len * 1.02,
-                        1.0,
-                        1.0,
-                    ),
-                ],
-            });
-        }
-
         let pelv_root = get_pt(0.82);
         let p_scale = max_radius * 1.10 * fin_scale;
         parts.push(AppendagePart {
             z: -1,
-            kind: PartKind::Fluke,
+            kind: PartKind::AuxFlipper,
             pts: vec![
                 pt_node(
                     pelv_root.x,
@@ -961,47 +1103,6 @@ fn build_pose_geometry(
                     pelv_root.x - dir * p_scale * 0.85,
                     pelv_root.y + pelv_root.r_bot * 0.7 + p_scale * 0.62 + fluke_whip * 0.7,
                     1.1,
-                    1.0,
-                ),
-            ],
-        });
-
-        let tail_root = get_pt(0.96);
-        let f_len = max_radius * 2.20 * fin_scale;
-        parts.push(AppendagePart {
-            z: -1,
-            kind: PartKind::Fluke,
-            pts: vec![
-                pt_node(tail_root.x, tail_root.y, tail_root.r * 0.9, 0.0),
-                pt_node(
-                    tail_root.x - dir * f_len * 0.55,
-                    tail_root.y - f_len * 0.14 + fluke_whip * 0.5,
-                    max_radius * 0.25,
-                    0.5,
-                ),
-                pt_node(
-                    tail_root.x - dir * f_len * 0.98,
-                    tail_root.y - f_len * 0.20 + fluke_whip,
-                    0.9,
-                    1.0,
-                ),
-            ],
-        });
-        parts.push(AppendagePart {
-            z: 2,
-            kind: PartKind::Fluke,
-            pts: vec![
-                pt_node(tail_root.x, tail_root.y + 1.0, tail_root.r * 0.95, 0.0),
-                pt_node(
-                    tail_root.x - dir * f_len * 0.50,
-                    tail_root.y + f_len * 0.16 + fluke_whip * 0.5,
-                    max_radius * 0.28,
-                    0.5,
-                ),
-                pt_node(
-                    tail_root.x - dir * f_len * 1.05,
-                    tail_root.y + f_len * 0.32 + fluke_whip,
-                    0.9,
                     1.0,
                 ),
             ],
@@ -3071,7 +3172,7 @@ struct DiveScene {
     tail_blades: Vec<CurvedBlade>,
     kuru_pts: Vec<SpineNode>,
     pelvic_pts: Vec<SpineNode>,
-    crest_pts: Vec<SpineNode>,
+    crest_blade: Option<CurvedBlade>,
 }
 
 fn build_dive_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> DiveScene {
@@ -3121,21 +3222,33 @@ fn build_dive_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> DiveScene
         });
     }
 
-    // Sculpted dorsal sensory crest flange (female wedge / bull swept crest)
-    let mut crest_pts = Vec::new();
+    // Sculpted dorsal sensory crest flange (arched CurvedBlade along the brow ridge)
     let crest_power = bio.female_phase.max(bio.bull_phase);
-    if crest_power > 0.16 {
-        let (cx, cy, _, crt, _, ctx, cty, cnx) = spine_frame_at(&spine, 0.09);
-        let cny = ctx;
-        let c_len = mr * (1.10 + 0.35 * bio.bull_phase) * crest_power;
-        for k in 0..=8 {
-            let t = k as f64 / 8.0;
-            let px = cx + ctx * (t * c_len * 0.85) + cnx * (crt * 0.58 + t * mr * 0.42 * crest_power);
-            let py = cy + cty * (t * c_len * 0.85) + cny * (crt * 0.58 + t * mr * 0.42 * crest_power);
-            let rad = mr * lerp(0.32, 0.12, t.powf(0.9)) * crest_power;
-            crest_pts.push(pt_node(px, py, rad.max(0.75), t));
-        }
-    }
+    let crest_blade = if crest_power > 0.16 {
+        let (c0x, c0y, _, c0rt, _, _, _, c0nx) = spine_frame_at(&spine, 0.04);
+        let (c1x, c1y, _, c1rt, _, _, _, c1nx) = spine_frame_at(&spine, 0.10);
+        let (c2x, c2y, _, c2rt, _, _, _, c2nx) = spine_frame_at(&spine, 0.16);
+        let (c3x, c3y, _, c3rt, _, _, _, c3nx) = spine_frame_at(&spine, 0.22);
+        let (c0ny, c1ny, c2ny, c3ny) = (
+            spine_frame_at(&spine, 0.04).5,
+            spine_frame_at(&spine, 0.10).5,
+            spine_frame_at(&spine, 0.16).5,
+            spine_frame_at(&spine, 0.22).5,
+        );
+        let arch = mr * (0.20 + 0.16 * bio.bull_phase) * crest_power;
+        Some(build_curved_blade(
+            (c0x + c0nx * (c0rt * 0.72), c0y + c0ny * (c0rt * 0.72)),
+            (c1x + c1nx * (c1rt * 0.88 + arch * 0.85), c1y + c1ny * (c1rt * 0.88 + arch * 0.85)),
+            (c2x + c2nx * (c2rt * 0.90 + arch), c2y + c2ny * (c2rt * 0.90 + arch)),
+            (c3x + c3nx * (c3rt * 0.68), c3y + c3ny * (c3rt * 0.68)),
+            |s| leaf_half_profile(s, mr * 0.08, mr * 0.22 * crest_power, 0.42, 0.16),
+            |s| leaf_half_profile(s, mr * 0.06, mr * 0.14 * crest_power, 0.38, 0.15),
+            2,
+            0.2,
+        ))
+    } else {
+        None
+    };
 
     // Foreground sweeping pectoral scythe-wing (broad curved blade sweeping down-left)
     let (mx, my, _, _, mrb, mtx, mty, mnx) = spine_frame_at(&spine, 0.37);
@@ -3296,7 +3409,7 @@ fn build_dive_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> DiveScene
         tail_blades,
         kuru_pts,
         pelvic_pts,
-        crest_pts,
+        crest_blade,
     }
 }
 
@@ -3337,8 +3450,10 @@ fn render_dive_frame(
             expand(p.x, p.y - p.r_top, 0.0);
             expand(p.x, p.y + p.r_bot, 0.0);
         }
-        for p in &g0.crest_pts {
-            expand(p.x, p.y, p.r);
+        if let Some(cb) = &g0.crest_blade {
+            for p in &cb.bbox_pts {
+                expand(p.x, p.y, p.r);
+            }
         }
         for p in &g0.kuru_pts {
             expand(p.x, p.y, p.r);
@@ -3365,11 +3480,14 @@ fn render_dive_frame(
     let off_x = f64::from(w) * 0.5 - (min_x + max_x) * 0.5 * fit_scale;
     let off_y = 8.0 + (f64::from(h) - 34.0) * 0.5 - (min_y + max_y) * 0.5 * fit_scale;
 
-    for list in [&mut g.spine, &mut g.crest_pts, &mut g.kuru_pts, &mut g.pelvic_pts] {
+    for list in [&mut g.spine, &mut g.kuru_pts, &mut g.pelvic_pts] {
         for p in list {
             p.x += off_x;
             p.y += off_y;
         }
+    }
+    if let Some(cb) = &mut g.crest_blade {
+        shift_blade(cb, off_x, off_y);
     }
     shift_blade(&mut g.near_wing, off_x, off_y);
     shift_blade(&mut g.far_wing, off_x, off_y);
@@ -3458,18 +3576,26 @@ fn render_dive_frame(
             }
 
             // 4. Sculpted dorsal sensory crest flange
-            if let Some(ch) = sample_chain(&g.crest_pts, sx, sy) {
-                let is_rim = ch.lat_frac < -0.30 || ch.dist > ch.active_r - 0.9;
-                let ramp = if is_rim && ch.u < 0.25 && bio.female_phase > 0.35 && bio.bull_phase < 0.4 {
-                    &coat.crest_tip
-                } else if is_rim {
-                    &coat.cream
-                } else {
-                    &coat.crest_core
-                };
-                let br = 0.38 + 0.44 * (1.0 - ch.lat_frac.abs());
-                rgba_pixels[p_idx] = choose_shade(ramp, br, px, py);
-                continue;
+            if let Some(cb) = &g.crest_blade {
+                if let Some(ch) = sample_curved_blade(cb, sx, sy) {
+                    let is_upper_ridge = ch.norm_lat > 0.44;
+                    let is_lower_seam = ch.norm_lat < -0.50;
+                    let (ramp, br) = if is_upper_ridge
+                        && ch.s < 0.28
+                        && bio.female_phase > 0.35
+                        && bio.bull_phase < 0.4
+                    {
+                        (&coat.crest_tip, 0.60 + 0.28 * (1.0 - ch.s))
+                    } else if is_upper_ridge {
+                        (&coat.cream, 0.64 + 0.28 * (1.0 - ch.s * 0.4))
+                    } else if is_lower_seam {
+                        (&coat.armor, 0.20)
+                    } else {
+                        (&coat.crest_core, 0.24 + 0.40 * (1.0 - ch.norm_lat.abs()))
+                    };
+                    rgba_pixels[p_idx] = choose_shade(ramp, br, px, py);
+                    continue;
+                }
             }
 
             // 5. Hydrodynamic 3/4 diving torso
@@ -3572,3 +3698,4 @@ fn render_dive_frame(
         rgba_pixels,
     }
 }
+
