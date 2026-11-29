@@ -1098,11 +1098,11 @@
     }
 
     function renderBreachBuffer(commits, coat, phase) {
-      const W = 240, H = 300, TAU = Math.PI * 2, PI = Math.PI, waterY = H * 0.62;
+      const W = 240, H = 300, TAU = Math.PI * 2, PI = Math.PI, waterY = H * 0.56;
       const bio = getBio(commits), t = ((phase / TAU) % 1 + 1) % 1, loopTurn = t * TAU;
       const fitScale = Math.min((W * 0.72) / bio.bodyLen, 1), breachPower = Math.pow(bio.g, 1.15);
       const pathRaw = (p) => {
-        const ph = ((p % 1) + 1) % 1, cx = W * 0.50, rx = W * lerp(0.18, 0.30, breachPower), jh = H * lerp(0.14, 0.42, breachPower), dd = H * lerp(0.15, 0.23, breachPower), dy = waterY + dd;
+        const ph = ((p % 1) + 1) % 1, cx = W * 0.50, rx = W * lerp(0.18, 0.30, breachPower), jh = H * lerp(0.14, 0.36, breachPower), dd = H * lerp(0.24, 0.34, breachPower), dy = waterY + dd;
         if (ph < 0.30) { const u = ph / 0.30; return [lerp(cx + rx * 0.72, cx - rx * 0.72, u), dy + Math.sin(u * TAU) * (dd * 0.08)]; }
         if (ph < 0.44) return cubicBezier2D([cx - rx * 0.72, dy], [cx - rx * 1.10, dy], [cx - rx * 1.05, waterY + dd * 0.35], [cx - rx * 0.88, waterY], (ph - 0.30) / 0.14);
         if (ph < 0.78) return cubicBezier2D([cx - rx * 0.88, waterY], [cx - rx * 0.54, waterY - jh * 1.32], [cx + rx * 0.54, waterY - jh * 1.32], [cx + rx * 0.88, waterY], (ph - 0.44) / 0.34);

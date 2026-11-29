@@ -1484,7 +1484,7 @@ fn render_breach_frame(
 
     let t = f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT);
     let loop_turn = TAU * t;
-    let water_y = f64::from(h) * 0.62;
+    let water_y = f64::from(h) * 0.56;
 
     let fit_scale = (f64::from(w) * 0.72 / bio.body_len).min(1.0);
     let breach_power = bio.growth.powf(1.15);
@@ -1672,8 +1672,8 @@ fn breach_path_raw(phase: f64, w: f64, h: f64, water_y: f64, breach_power: f64) 
     let p = phase.rem_euclid(1.0);
     let cx = w * 0.50;
     let rx = w * lerp(0.18, 0.30, breach_power);
-    let jump_h = h * lerp(0.14, 0.42, breach_power);
-    let dive_d = h * lerp(0.15, 0.23, breach_power);
+    let jump_h = h * lerp(0.14, 0.36, breach_power);
+    let dive_d = h * lerp(0.24, 0.34, breach_power);
     let deep_y = water_y + dive_d;
 
     if p < 0.30 {
