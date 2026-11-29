@@ -749,6 +749,7 @@
       }
     }
 
+    const bboxCache = new Map();
     const offscreenCache = new Map();
     function upscaleToCanvas(canvas, nativeBuf, W, H, scale) {
       const outW = W * scale, outH = H * scale;
@@ -941,15 +942,22 @@
         }
         return { spine, hx: p0.x, hy: p0.y, htx, hty, hnx, hny, mr, halfW, noseR, crestFlare, hullPts, spikes, aux, kuru, wings, tailBlades };
       };
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      const exp = (x, y, r) => { minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r); };
-      for (let s = 0; s < 8; s++) {
-        const g0 = buildG(s * Math.PI * 2 / 8, 1);
-        for (const p of g0.spine) exp(p.x, p.y, p.r); for (const p of g0.hullPts) exp(p.x, p.y, p.r);
-        for (const a of [...g0.spikes, ...g0.aux]) for (const p of a) exp(p.x, p.y, p.r);
-        for (const w of g0.wings) for (const p of w.bboxPts) exp(p.x, p.y, p.r);
-        for (const tb of g0.tailBlades) for (const p of tb.bboxPts) exp(p.x, p.y, p.r);
+      const topBboxKey = `top:${commits}`;
+      let topBox = bboxCache.get(topBboxKey);
+      if (!topBox) {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        const exp = (x, y, r) => { minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r); };
+        for (let s = 0; s < 8; s++) {
+          const g0 = buildG(s * Math.PI * 2 / 8, 1);
+          for (const p of g0.spine) exp(p.x, p.y, p.r); for (const p of g0.hullPts) exp(p.x, p.y, p.r);
+          for (const a of [...g0.spikes, ...g0.aux]) for (const p of a) exp(p.x, p.y, p.r);
+          for (const w of g0.wings) for (const p of w.bboxPts) exp(p.x, p.y, p.r);
+          for (const tb of g0.tailBlades) for (const p of tb.bboxPts) exp(p.x, p.y, p.r);
+        }
+        topBox = { minX, maxX, minY, maxY };
+        bboxCache.set(topBboxKey, topBox);
       }
+      const { minX, maxX, minY, maxY } = topBox;
       const fitScale = Math.min((W - 28) / Math.max(maxX - minX, 1), (H - 34) / Math.max(maxY - minY, 1), 1.05);
       const g = buildG(phase, fitScale), ox = W * 0.5 - (minX + maxX) * 0.5 * fitScale, oy = 10 + (H - 34) * 0.5 - (minY + maxY) * 0.5 * fitScale;
       for (const p of g.spine) { p.x += ox; p.y += oy; } g.hx += ox; g.hy += oy;
@@ -1043,9 +1051,16 @@
         });
         return { spine, nearWing, farWing, opFin, tailBlades, kuruPts, pelvicPts, crestBlade };
       };
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      const exp = (x, y, r) => { minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r); };
-      for (let s = 0; s < 8; s++) { const g0 = buildG(s * Math.PI * 2 / 8, 1); for (const p of g0.spine) { exp(p.x, p.y - p.rTop, 0); exp(p.x, p.y + p.rBot, 0); } for (const a of [g0.kuruPts, g0.pelvicPts]) for (const p of a) exp(p.x, p.y, p.r); for (const b of [g0.nearWing, g0.farWing, g0.opFin, ...g0.tailBlades, ...(g0.crestBlade ? [g0.crestBlade] : [])]) for (const p of b.bboxPts) exp(p.x, p.y, p.r); }
+      const diveBboxKey = `dive:${commits}`;
+      let diveBox = bboxCache.get(diveBboxKey);
+      if (!diveBox) {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        const exp = (x, y, r) => { minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r); };
+        for (let s = 0; s < 8; s++) { const g0 = buildG(s * Math.PI * 2 / 8, 1); for (const p of g0.spine) { exp(p.x, p.y - p.rTop, 0); exp(p.x, p.y + p.rBot, 0); } for (const a of [g0.kuruPts, g0.pelvicPts]) for (const p of a) exp(p.x, p.y, p.r); for (const b of [g0.nearWing, g0.farWing, g0.opFin, ...g0.tailBlades, ...(g0.crestBlade ? [g0.crestBlade] : [])]) for (const p of b.bboxPts) exp(p.x, p.y, p.r); }
+        diveBox = { minX, maxX, minY, maxY };
+        bboxCache.set(diveBboxKey, diveBox);
+      }
+      const { minX, maxX, minY, maxY } = diveBox;
       const fitScale = Math.min((W - 26) / Math.max(maxX - minX, 1), (H - 34) / Math.max(maxY - minY, 1), 1.02), g = buildG(phase, fitScale);
       const ox = W * 0.5 - (minX + maxX) * 0.5 * fitScale, oy = 8 + (H - 34) * 0.5 - (minY + maxY) * 0.5 * fitScale;
       for (const a of [g.spine, g.kuruPts, g.pelvicPts]) for (const p of a) { p.x += ox; p.y += oy; }
@@ -1441,24 +1456,76 @@ jobs:
       a.click();
     });
 
+    const ANIM_LOOP_FRAMES = 75;
+    const animFrameCache = new Map();
+    let lastMainCacheSig = "";
+    let lastMiniSig = "";
+    let lastDrawnFrame = -1;
     let lastAnimTs = 0;
+
+    function coatSig(coat) {
+      return coat && coat.armor && coat.armor[0] ? coat.armor[0].join(",") : "";
+    }
+
+    function drawFrameCached(canvas, view, commits, coat, frameIdx, scale) {
+      const key = `${view}:${commits}:${coatSig(coat)}:${frameIdx}`;
+      let cached = animFrameCache.get(key);
+      if (!cached) {
+        const ph = (frameIdx / ANIM_LOOP_FRAMES) * Math.PI * 2;
+        const res = renderViewBuffer(view, commits, coat, ph);
+        const off = document.createElement("canvas");
+        off.width = res.w;
+        off.height = res.h;
+        const octx = off.getContext("2d");
+        const img = octx.createImageData(res.w, res.h);
+        img.data.set(res.buf);
+        octx.putImageData(img, 0, 0);
+        cached = { off, w: res.w, h: res.h };
+        animFrameCache.set(key, cached);
+      }
+      const outW = cached.w * scale, outH = cached.h * scale;
+      if (canvas.width !== outW || canvas.height !== outH) {
+        canvas.width = outW;
+        canvas.height = outH;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, outW, outH);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(cached.off, 0, 0, outW, outH);
+    }
+
     function animate(ts = 0) {
       if (lastAnimTs) {
         const dt = Math.min(0.05, (ts - lastAnimTs) / 1000);
         phase = (phase + dt * ((Math.PI * 2) / 3.0)) % (Math.PI * 2);
       }
       lastAnimTs = ts;
-      const mainRes = renderViewBuffer(selectedView, primaryCommits, primaryCoat, phase);
-      upscaleToCanvas(document.getElementById("mainCanvas"), mainRes.buf, mainRes.w, mainRes.h, selectedView === "breach" ? 2 : 4);
 
-      upscaleToCanvas(document.getElementById("miniSide"), renderSideBuffer(primaryCommits, primaryCoat, phase), NATIVE_W, NATIVE_H, 1);
-      upscaleToCanvas(document.getElementById("miniDive"), renderDiveBuffer(primaryCommits, primaryCoat, phase), NATIVE_W, NATIVE_H, 1);
-      upscaleToCanvas(document.getElementById("miniTop"), renderTopBuffer(primaryCommits, primaryCoat, phase), NATIVE_W, NATIVE_H, 1);
-      upscaleToCanvas(document.getElementById("miniBreach"), renderBreachBuffer(primaryCommits, primaryCoat, phase), 240, 300, 1);
+      const mainSig = `${selectedView}:${primaryCommits}:${coatSig(primaryCoat)}:${friendUser}:${friendCommits}:${coatSig(friendCoat)}`;
+      if (mainSig !== lastMainCacheSig) {
+        animFrameCache.clear();
+        lastMainCacheSig = mainSig;
+        lastDrawnFrame = -1;
+      }
 
-      if (friendUser) {
-        const friendRes = renderViewBuffer(selectedView, friendCommits, friendCoat, phase + 1.2);
-        upscaleToCanvas(document.getElementById("friendCanvas"), friendRes.buf, friendRes.w, friendRes.h, selectedView === "breach" ? 2 : 4);
+      const miniSig = `${primaryCommits}:${coatSig(primaryCoat)}`;
+      if (miniSig !== lastMiniSig) {
+        lastMiniSig = miniSig;
+        upscaleToCanvas(document.getElementById("miniSide"), renderSideBuffer(primaryCommits, primaryCoat, 0.35), NATIVE_W, NATIVE_H, 1);
+        upscaleToCanvas(document.getElementById("miniDive"), renderDiveBuffer(primaryCommits, primaryCoat, 0.35), NATIVE_W, NATIVE_H, 1);
+        upscaleToCanvas(document.getElementById("miniTop"), renderTopBuffer(primaryCommits, primaryCoat, 0.35), NATIVE_W, NATIVE_H, 1);
+        upscaleToCanvas(document.getElementById("miniBreach"), renderBreachBuffer(primaryCommits, primaryCoat, 0.35), 240, 300, 1);
+      }
+
+      const frameIdx = Math.floor((phase / (Math.PI * 2)) * ANIM_LOOP_FRAMES) % ANIM_LOOP_FRAMES;
+      if (frameIdx !== lastDrawnFrame) {
+        lastDrawnFrame = frameIdx;
+        const scale = selectedView === "breach" ? 2 : 4;
+        drawFrameCached(document.getElementById("mainCanvas"), selectedView, primaryCommits, primaryCoat, frameIdx, scale);
+        if (friendUser) {
+          const friendIdx = (frameIdx + Math.round(ANIM_LOOP_FRAMES * 0.2)) % ANIM_LOOP_FRAMES;
+          drawFrameCached(document.getElementById("friendCanvas"), selectedView, friendCommits, friendCoat, friendIdx, scale);
+        }
       }
       requestAnimationFrame(animate);
     }
