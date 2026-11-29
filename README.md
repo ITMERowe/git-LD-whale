@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: PramudithaN/git-tulkun@v1
         with:
-          view: side     # side | dive | top
+          view: side     # side | dive | top | breach
           window: annual # annual (Jan 1 reset) | rolling (trailing 365 days)
 ```
 
@@ -89,13 +89,40 @@ By default (`window: annual`), your Tulkun resets to a **Stage 1 Baby Calf** on 
 
 ## Camera Perspectives (`view`)
 
-You can render your Tulkun from **3 camera angles** using the `view` input (`side`, `dive`, or `top`):
+You can render your Tulkun from **4 camera angles** using the `view` input (`side`, `dive`, `top`, or `breach`):
 
 | Camera Mode | Live Animated Preview | Description |
 | :--- | :---: | :--- |
 | **`view: side`**<br/>*(Default)* | <img src="docs/stage5-bull/tulkun.gif?v=9" width="360" alt="Side Profile Swim" /> | **Lateral Side Swim**: Displays the hooked hammer-crest, serrated jaw war-stripes, looping *kuru* whip, and full vertical S-wave tail strokes. |
 | **`view: dive`** | <img src="docs/view-dive/tulkun.gif?v=9" width="360" alt="3/4 Dynamic Dive" /> | **3/4 Dynamic Dive**: Displays the arched dorsal carapace, split crimson-lined lateral head scoop, and sweeping foreground scythe flipper. |
 | **`view: top`** | <img src="docs/view-top/tulkun.gif?v=9" width="360" alt="Top-Down Dorsal Swim" /> | **Dorsal Top-Down Swim**: Displays the full 10-limb wingspan (opercular fins, primary scythe wings, trailing *kuru* whips, pelvic paddles, and forked caudal flukes). |
+| **`view: breach`** | <img src="docs/view-breach/tulkun.gif" width="220" alt="Portrait Breaching Loop" /> | **Portrait Breaching Loop (`480×600`)**: Surges out of layered ocean wave ribbons, arches over the apex with hydrodynamic scythe-wing sweep and crimson jaw scoop, and dives back in with stage-scaled jump height and frothy splash plumes (gentle surface hops for calves up to towering leaps for Adult Bulls). |
+
+### Stage-Scaled Breaching Physics (`view: breach`)
+
+Breaching power scales with your contribution growth (`breach_power = growth^1.15`) so young calves perform low surface hops while mature bulls launch high above the waves with full-scale splash curtains:
+
+| Stage 1: Baby Calf (`50` contributions) | Stage 5: Adult Bull (`2,800` contributions) |
+| :---: | :---: |
+| <img src="docs/view-breach-calf/tulkun.gif" width="210" alt="Stage 1 Baby Calf Breach" /> | <img src="docs/view-breach/tulkun.gif" width="210" alt="Stage 5 Adult Bull Breach" /> |
+
+| Stage | Contributions (`annual` or `rolling`) | Apex Jump Height | Horizontal Leap Span | Dive Depth | Splash Scale |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Stage 1: Baby Calf** | `0 – 149` *(e.g. `50`)* | `36–48px` | `86–95px` | `24–27px` | `45–52%` |
+| **Stage 2: Yearling Calf** | `150 – 499` *(e.g. `250`)* | `64px` | `106px` | `32px` | `61%` |
+| **Stage 3: Adolescent** | `500 – 1,199` *(e.g. `800`)* | `86px` | `122px` | `38px` | `74%` |
+| **Stage 4: Mature Tulkun** | `1,200 – 2,499` *(e.g. `1,800`)* | `112px` | `140px` | `46px` | `89%` |
+| **Stage 5: Adult Male Bull** | `2,500+` *(e.g. `2,800`)* | `132px` | `154px` | `51px` | `100%` |
+
+For portrait `view: breach` embeds (`480×600`), `width="280"` keeps the vertical card balanced in your profile `README.md` (and `--view jump` works as a CLI alias for `--view breach`):
+
+```markdown
+<p align="center">
+  <a href="https://github.com/PramudithaN/git-tulkun">
+    <img src="https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_USERNAME/output/tulkun/tulkun.gif" width="280" alt="git-tulkun breaching" />
+  </a>
+</p>
+```
 
 ---
 
@@ -116,6 +143,7 @@ You can render your Tulkun from **3 camera angles** using the `view` input (`sid
 
 3. **Cetacean S-Wave Swimming Physics and Bottom-Left Metrics HUD**:
    - **48-Frame Cetacean S-Wave (3.2s Loop at 15 FPS)**: A traveling wave flexes through the mid-torso and drives a vertical propulsion stroke down the tail peduncle and dual flukes, while the 6 pectoral flippers scull with natural phase lag.
+   - **Stage-Scaled Portrait Breaching Physics (`view: breach`, `240×300` native / `480×600` at 2×)**: Traces a C-infinity closed ballistic curve using an arc-length lookup table (`BreachArcTable`) with growth-scaled jump height (`breach_power = growth^1.15`), dive-entry splash synchronization, and translucent underwater silhouette attenuation below the wave crest.
    - **Bottom-Left Pixel-Art Metrics HUD**: Displays your current evolution stage (**`STAGE 1: BABY CALF`** through **`STAGE 5: ADULT BULL`**) and **`CONTRIBUTIONS: <count>`** in the bottom-left corner.
 
 ---
@@ -125,7 +153,7 @@ You can render your Tulkun from **3 camera angles** using the `view` input (`sid
 | Input | Default | Description |
 | :--- | :--- | :--- |
 | `login` | `${{ github.repository_owner }}` | GitHub username whose contributions and repository languages to read. |
-| `view` | `side` | Camera perspective: `side` (Lateral Side Swim), `dive` (3/4 Dynamic Dive), or `top` (Dorsal Top-Down). |
+| `view` | `side` | Camera perspective: `side` (Lateral Side Swim), `dive` (3/4 Dynamic Dive), `top` (Dorsal Top-Down), or `breach` (`480×600` Portrait Jump-Rotate-Dive Loop; CLI alias `jump`). |
 | `window` | `annual` | Contribution window: `annual` (resets every January 1st) or `rolling` (trailing 365 days). |
 | `canon` | `"false"` | Set to `"true"` to use canonical Tulkun colors instead of GitHub language colors. |
 | `output-dir` | `tulkun` | Output directory for `tulkun.gif`, `tulkun.png`, and `share-card.png`. |
@@ -153,6 +181,7 @@ git-tulkun render snapshot.json --output-dir tulkun --view side
 git-tulkun demo --commits 60   --output-dir tulkun-calf
 git-tulkun demo --commits 800  --output-dir tulkun-adolescent
 git-tulkun demo --commits 2800 --output-dir tulkun-bull --view dive
+git-tulkun demo --commits 2800 --output-dir tulkun-breach --view breach
 ```
 
 ---

@@ -9,7 +9,7 @@ inputs:
     description: GitHub account whose Tulkun to draw.
     default: ${{ github.repository_owner }}
   view:
-    description: Camera angle, one of side, dive, or top.
+    description: Camera angle, one of side, dive, top, or breach.
     default: side
   window:
     description: Contribution window, one of annual (Jan 1 reset) or rolling (trailing 365 days).

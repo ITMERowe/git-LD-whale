@@ -124,3 +124,51 @@ fn deterministic_golden_hash_for_still_png_and_share_card() {
     let card_png = encode_share_card_png(&card).expect("encode_share_card_png succeeds");
     assert!(card_png.starts_with(b"\x89PNG\r\n\x1a\n"));
 }
+
+#[test]
+fn deterministic_breach_portrait_rendering() {
+    let snap = demo_snapshot(2800);
+    let coat = TulkunCoat::from_snapshot(&snap, true);
+
+    let frame_a = render_still_frame(&snap, &coat, CameraView::Breach);
+    let frame_b = render_still_frame(&snap, &coat, CameraView::Breach);
+    assert_eq!(frame_a, frame_b);
+    assert_eq!(frame_a.width, 240);
+    assert_eq!(frame_a.height, 300);
+    assert!(frame_a.height > frame_a.width);
+
+    let f0 = render_swim_frame(&snap, &coat, CameraView::Breach, 0);
+    let f1 = render_swim_frame(&snap, &coat, CameraView::Breach, 18);
+    let gif_bytes = encode_gif(&[f0, f1]).expect("encode_gif succeeds for breach");
+    assert!(gif_bytes.starts_with(b"GIF89a"));
+
+    let card = render_share_card_frame(&snap, &coat, CameraView::Breach);
+    let card_png = encode_share_card_png(&card).expect("encode_share_card_png succeeds for breach");
+    assert!(card_png.starts_with(b"\x89PNG\r\n\x1a\n"));
+}
+
+#[test]
+fn breach_jump_height_scales_by_stage() {
+    let highest_y_above_water = |commits: u64| -> u32 {
+        let snap = demo_snapshot(commits);
+        let coat = TulkunCoat::from_snapshot(&snap, true);
+        let mut best_y = u32::MAX;
+        for f in (8_u32..=28).step_by(4) {
+            let frame = render_swim_frame(&snap, &coat, CameraView::Breach, f);
+            for y in 0..195_u32 {
+                for x in 0..frame.width {
+                    if frame.rgba_pixels[(y * frame.width + x) as usize][3] != 0 {
+                        best_y = best_y.min(y);
+                        break;
+                    }
+                }
+            }
+        }
+        best_y
+    };
+
+    let calf_highest_y = highest_y_above_water(50);
+    let bull_highest_y = highest_y_above_water(2800);
+    assert!(calf_highest_y < 195);
+    assert!(calf_highest_y > bull_highest_y + 30);
+}

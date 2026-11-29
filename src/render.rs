@@ -11,6 +11,10 @@ use crate::history::AccountSnapshot;
 pub const FRAME_WIDTH_PIXELS: u32 = 320;
 /// Native canvas height in pixels (exported at 2x scale = 280px).
 pub const FRAME_HEIGHT_PIXELS: u32 = 140;
+/// Native portrait canvas width for `CameraView::Breach` (exported at 2x scale = 480px).
+pub const BREACH_WIDTH_PIXELS: u32 = 240;
+/// Native portrait canvas height for `CameraView::Breach` (exported at 2x scale = 600px).
+pub const BREACH_HEIGHT_PIXELS: u32 = 300;
 /// Animation frame rate (15 FPS).
 pub const FRAMES_PER_SECOND: u32 = 15;
 /// Total frames in one seamless deep-ocean swimming loop (75 frames = 5.0 seconds per slow cycle).
@@ -29,11 +33,27 @@ pub enum CameraView {
     Dive,
     /// Dorsal top-down swim view.
     Top,
+    /// Portrait breaching loop: Tulkun leaps from water, rotates/rolls over the apex, and dives back in.
+    Breach,
 }
 
-/// A rendered RGBA pixel buffer of `FRAME_WIDTH_PIXELS * FRAME_HEIGHT_PIXELS`.
+impl CameraView {
+    /// Native `(width, height)` pixel dimensions for this camera view.
+    pub fn dimensions(&self) -> (u32, u32) {
+        match self {
+            CameraView::Breach => (BREACH_WIDTH_PIXELS, BREACH_HEIGHT_PIXELS),
+            CameraView::Side | CameraView::Dive | CameraView::Top => {
+                (FRAME_WIDTH_PIXELS, FRAME_HEIGHT_PIXELS)
+            }
+        }
+    }
+}
+
+/// A rendered RGBA pixel buffer of `width * height`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TulkunFrame {
+    pub width: u32,
+    pub height: u32,
     pub rgba_pixels: Vec<[u8; 4]>,
 }
 
@@ -263,8 +283,11 @@ pub fn render_swim_frame(
     view: CameraView,
     frame_index: u32,
 ) -> TulkunFrame {
-    let w = FRAME_WIDTH_PIXELS;
-    let h = FRAME_HEIGHT_PIXELS;
+    if view == CameraView::Breach {
+        return render_breach_frame(snapshot, coat, frame_index);
+    }
+
+    let (w, h) = view.dimensions();
     let mut rgba_pixels = vec![[0_u8; 4]; (w * h) as usize];
 
     let effective_commits = snapshot
@@ -558,7 +581,11 @@ pub fn render_swim_frame(
     paint_metrics_hud(&mut rgba_pixels, w, h, &bio, coat, snapshot);
 
     let _ = n_pts;
-    TulkunFrame { rgba_pixels }
+    TulkunFrame {
+        width: w,
+        height: h,
+        rgba_pixels,
+    }
 }
 
 /// Build the spine and appendages for a given `loop_turn` phase (`0..TAU`) with realistic, gentle deep-sea motion.
@@ -1148,17 +1175,34 @@ pub fn render_share_card_frame(
     let right_x = w.saturating_sub((stage_short.len() as u32) * 4 + 8);
     draw_pixel_string(&mut pixels, w, h, right_x, 9, stage_short, coat.belly[3]);
 
-    // Composite still Tulkun frame into center (y_offset = 14)
+    // Composite still Tulkun frame into center
     let still = render_still_frame(snapshot, coat, view);
-    for sy in 0..FRAME_HEIGHT_PIXELS {
-        let dy = sy + 14;
-        if dy >= h - 4 {
-            continue;
+    if still.width == FRAME_WIDTH_PIXELS && still.height == FRAME_HEIGHT_PIXELS {
+        for sy in 0..still.height {
+            let dy = sy + 14;
+            if dy >= h - 4 {
+                continue;
+            }
+            for sx in 4..(still.width - 4) {
+                let src_px = still.rgba_pixels[(sy * still.width + sx) as usize];
+                if src_px[3] != 0 {
+                    pixels[(dy * w + sx) as usize] = src_px;
+                }
+            }
         }
-        for sx in 4..(FRAME_WIDTH_PIXELS - 4) {
-            let src_px = still.rgba_pixels[(sy * FRAME_WIDTH_PIXELS + sx) as usize];
-            if src_px[3] != 0 {
-                pixels[(dy * w + sx) as usize] = src_px;
+    } else {
+        let box_h = h.saturating_sub(28);
+        let box_w = (still.width * box_h) / still.height.max(1);
+        let off_x = (w.saturating_sub(box_w)) / 2;
+        let off_y = 20;
+        for dy in 0..box_h {
+            let sy = (dy * still.height) / box_h.max(1);
+            for dx in 0..box_w {
+                let sx = (dx * still.width) / box_w.max(1);
+                let src_px = still.rgba_pixels[(sy * still.width + sx) as usize];
+                if src_px[3] != 0 && off_x + dx < w - 4 && off_y + dy < h - 4 {
+                    pixels[((off_y + dy) * w + (off_x + dx)) as usize] = src_px;
+                }
             }
         }
     }
@@ -1294,5 +1338,709 @@ fn glyph_3x5(ch: char) -> [u8; 5] {
         '-' => [0b000, 0b000, 0b111, 0b000, 0b000],
         '.' => [0b000, 0b000, 0b000, 0b000, 0b010],
         _ => [0b000, 0b000, 0b000, 0b000, 0b000],
+    }
+}
+
+/// Render a portrait (`240x300` native) breaching loop where the Tulkun surges out of the water,
+/// arches along a smooth parabolic trajectory, banks gracefully over the apex, and dives back in.
+/// Jump arc height, horizontal span, dive depth, and splash scale grow with the Tulkun's stage.
+fn render_breach_frame(
+    snapshot: &AccountSnapshot,
+    coat: &TulkunCoat,
+    frame_index: u32,
+) -> TulkunFrame {
+    let (w, h) = CameraView::Breach.dimensions();
+    let mut rgba_pixels = vec![[0_u8; 4]; (w * h) as usize];
+
+    let effective_commits = snapshot
+        .total_contributions
+        .max(snapshot.monthly_contributions);
+    let bio = TulkunBiology::from_commits(effective_commits);
+
+    let t = f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT);
+    let loop_turn = TAU * t;
+    let water_y = f64::from(h) * 0.68;
+
+    let fit_scale = (f64::from(w) * 0.72 / bio.body_len).min(1.0);
+    let breach_power = bio.growth.powf(1.15);
+    let roll = (loop_turn - 0.35).sin() * 0.35;
+    let (spine, parts, exit_x, entry_x, entry_t) =
+        build_breach_pose(&bio, t, f64::from(w), f64::from(h), water_y, fit_scale, roll);
+
+    let mut min_x = w as usize;
+    let mut min_y = h as usize;
+    let mut max_x = 0_usize;
+    let mut max_y = 0_usize;
+    for p in &spine {
+        let mr = p.r_top.max(p.r_bot) + 3.0;
+        min_x = min_x.min((p.x - mr).floor().max(1.0) as usize);
+        min_y = min_y.min((p.y - mr).floor().max(1.0) as usize);
+        max_x = max_x.max(((p.x + mr).ceil() as usize).min(w as usize - 2));
+        max_y = max_y.max(((p.y + mr).ceil() as usize).min(h as usize - 2));
+    }
+    for part in &parts {
+        for p in &part.pts {
+            min_x = min_x.min((p.x - p.r - 3.0).floor().max(1.0) as usize);
+            min_y = min_y.min((p.y - p.r - 3.0).floor().max(1.0) as usize);
+            max_x = max_x.max(((p.x + p.r + 3.0).ceil() as usize).min(w as usize - 2));
+            max_y = max_y.max(((p.y + p.r + 3.0).ceil() as usize).min(h as usize - 2));
+        }
+    }
+
+    let light = [-0.30, -0.62, 0.72];
+
+    if min_x <= max_x && min_y <= max_y {
+        for py in min_y..=max_y {
+            for px in min_x..=max_x {
+                let sx = px as f64 + 0.5;
+                let sy = py as f64 + 0.5;
+                let p_idx = py * (w as usize) + px;
+
+                let mut painted = false;
+                for part in parts.iter().filter(|p| p.z > 0) {
+                    if let Some(s) = sample_chain(&part.pts, sx, sy) {
+                        rgba_pixels[p_idx] =
+                            shade_breach_part(part, &s, &bio, coat, &light, px as u32, py as u32);
+                        painted = true;
+                        break;
+                    }
+                }
+                if painted {
+                    continue;
+                }
+
+                if let Some(b) = sample_chain(&spine, sx, sy) {
+                    if bio.bull_phase > 0.35
+                        && b.u > 0.08
+                        && b.u < 0.18
+                        && b.ny < -0.55
+                        && (b.u - 0.08) / 0.10 < 0.65 * bio.bull_phase
+                    {
+                        continue;
+                    }
+
+                    let mut ramp = if bio.maturity < 0.38 {
+                        &coat.belly
+                    } else {
+                        &coat.armor
+                    };
+
+                    let is_ventral = b.ny > 0.12;
+                    if is_ventral {
+                        ramp = if bio.maturity < 0.55 || b.u < 0.35 {
+                            &coat.cream
+                        } else {
+                            &coat.belly
+                        };
+                    }
+                    if b.u < 0.18 && b.ny < -0.38 {
+                        ramp = if bio.female_phase > 0.3 && bio.bull_phase < 0.4 && b.u < 0.04 {
+                            &coat.crest_tip
+                        } else {
+                            &coat.crest_core
+                        };
+                    }
+                    if b.u > 0.03 && b.u < 0.22 && b.ny > -0.15 && b.ny < 0.68 {
+                        let tooth = ((b.u - 0.03) * bio.jaw_tooth_count * 32.0).sin();
+                        ramp = if b.ny > 0.15 + tooth.max(0.0) * 0.32 {
+                            &coat.cream
+                        } else if bio.maturity < 0.38 {
+                            &coat.belly
+                        } else {
+                            &coat.armor
+                        };
+                    }
+                    if !is_ventral && b.u > 0.18 {
+                        let swirl = (b.u * 34.0 - b.ny * 5.0).sin()
+                            + 0.5 * (b.u * 19.0 + b.ny * 7.0).cos();
+                        let threshold = lerp(0.15, 1.18, bio.maturity);
+                        if swirl > threshold {
+                            ramp = &coat.cream;
+                        }
+                    }
+                    if (b.u - 0.185).abs() * bio.body_len * fit_scale < 2.2
+                        && (b.ny - 0.02).abs() * b.active_r < 2.2
+                    {
+                        rgba_pixels[p_idx] = [240, 175, 95, 255];
+                        continue;
+                    }
+
+                    if b.dist > b.active_r - 0.8 {
+                        rgba_pixels[p_idx] = ramp[0];
+                        continue;
+                    }
+
+                    let nz = (1.0 - (b.nx * b.nx + b.ny * b.ny)).max(0.0).sqrt();
+                    let bright =
+                        0.24 + 0.74 * (b.nx * light[0] + b.ny * light[1] + nz * light[2]).max(0.0);
+                    rgba_pixels[p_idx] = choose_shade(ramp, bright, px as u32, py as u32);
+                    continue;
+                }
+
+                for part in parts.iter().filter(|p| p.z < 0) {
+                    if let Some(s) = sample_chain(&part.pts, sx, sy) {
+                        rgba_pixels[p_idx] =
+                            shade_breach_part(part, &s, &bio, coat, &light, px as u32, py as u32);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 1px Dark Pixel-Art Outline Pass around the Tulkun
+        let orig = rgba_pixels.clone();
+        let stride = w as usize;
+        for py in min_y..=max_y {
+            for px in min_x..=max_x {
+                let idx = py * stride + px;
+                if orig[idx][3] != 0 {
+                    continue;
+                }
+                if orig[idx - 1][3] != 0
+                    || orig[idx + 1][3] != 0
+                    || orig[idx - stride][3] != 0
+                    || orig[idx + stride][3] != 0
+                {
+                    rgba_pixels[idx] = OUTLINE_COLOR;
+                }
+            }
+        }
+    }
+
+    // Underwater attenuation below waterline + animated surface waves & splash plumes
+    paint_breach_water_and_splash(
+        &mut rgba_pixels,
+        w,
+        h,
+        water_y,
+        t,
+        loop_turn,
+        exit_x,
+        entry_x,
+        entry_t,
+        breach_power,
+        coat,
+    );
+
+    // Bottom-Left Pixel-Art Metrics HUD
+    paint_metrics_hud(&mut rgba_pixels, w, h, &bio, coat, snapshot);
+
+    TulkunFrame {
+        width: w,
+        height: h,
+        rgba_pixels,
+    }
+}
+
+/// Smooth C-infinity closed loop path for a realistic whale/Tulkun breach:
+/// - `phase in [0, 1)` wraps seamlessly (`P(0) == P(1)`).
+/// - Wide, natural ballistic arc whose jump height, leap width, and dive depth scale by `breach_power`
+///   (`0.0` gentle surface hop for Stage 1 baby calves up to `1.0` towering full breach for Stage 5 bulls).
+fn breach_path_raw(phase: f64, w: f64, h: f64, water_y: f64, breach_power: f64) -> (f64, f64) {
+    let theta = phase.rem_euclid(1.0) * TAU;
+    let cx = w * 0.50;
+    let rx = w * lerp(0.18, 0.32, breach_power);
+    let jump_h = h * lerp(0.12, 0.44, breach_power);
+    let dive_d = h * lerp(0.08, 0.17, breach_power);
+    let x = cx - rx * theta.cos();
+    let sin_t = theta.sin();
+    let y = if sin_t >= 0.0 {
+        water_y - sin_t.powf(0.95) * jump_h
+    } else {
+        water_y + (-sin_t).powf(0.95) * dive_d
+    };
+    (x, y)
+}
+
+/// Arc-length lookup table for `breach_path_raw` so spine nodes are spaced by exact pixel distance
+/// (preventing any stretching or squashing as the Tulkun moves around tight vs. wide parts of the curve).
+struct BreachArcTable {
+    pts: Vec<(f64, f64)>,
+    cum_len: Vec<f64>,
+    total_len: f64,
+    entry_t: f64,
+}
+
+impl BreachArcTable {
+    fn new(w: f64, h: f64, water_y: f64, breach_power: f64) -> Self {
+        const N: usize = 256;
+        let mut pts = Vec::with_capacity(N + 1);
+        let mut cum_len = Vec::with_capacity(N + 1);
+        let mut total = 0.0;
+        let mut prev = breach_path_raw(0.0, w, h, water_y, breach_power);
+        pts.push(prev);
+        cum_len.push(0.0);
+        for i in 1..=N {
+            let p = breach_path_raw(i as f64 / N as f64, w, h, water_y, breach_power);
+            total += (p.0 - prev.0).hypot(p.1 - prev.1);
+            pts.push(p);
+            cum_len.push(total);
+            prev = p;
+        }
+        let entry_t = cum_len[N / 2] / total.max(1e-6);
+        Self {
+            pts,
+            cum_len,
+            total_len: total,
+            entry_t,
+        }
+    }
+
+    fn point_at_dist(&self, dist: f64) -> (f64, f64) {
+        let d = dist.rem_euclid(self.total_len);
+        let idx = self
+            .cum_len
+            .partition_point(|&c| c <= d)
+            .saturating_sub(1)
+            .min(self.pts.len() - 2);
+        let d0 = self.cum_len[idx];
+        let d1 = self.cum_len[idx + 1];
+        let seg = (d1 - d0).max(1e-6);
+        let frac = ((d - d0) / seg).clamp(0.0, 1.0);
+        let a = self.pts[idx];
+        let b = self.pts[idx + 1];
+        (a.0 + (b.0 - a.0) * frac, a.1 + (b.1 - a.1) * frac)
+    }
+}
+
+fn build_breach_pose(
+    bio: &TulkunBiology,
+    t: f64,
+    w: f64,
+    h: f64,
+    water_y: f64,
+    fit_scale: f64,
+    roll: f64,
+) -> (Vec<SpineNode>, Vec<AppendagePart>, f64, f64, f64) {
+    let body_len = bio.body_len * fit_scale;
+    let max_radius = bio.max_radius * fit_scale;
+    let n_pts = (body_len.round() as usize).max(40);
+    let mut spine = Vec::with_capacity(n_pts);
+
+    let breach_power = bio.growth.powf(1.15);
+    let arc = BreachArcTable::new(w, h, water_y, breach_power);
+    let head_dist = t.rem_euclid(1.0) * arc.total_len;
+
+    for i in 0..n_pts {
+        let u = i as f64 / (n_pts - 1) as f64;
+        let (x, y) = arc.point_at_dist(head_dist - u * body_len);
+
+        let (r_top, r_bot) = if u < 0.24 {
+            let hu = u / 0.24;
+            let base_top = max_radius * lerp(0.38, 0.92, hu.powf(0.55));
+            let calf_bump = (hu * PI).sin() * (max_radius * 0.16);
+            let fem_wedge = (1.0 - hu).max(0.0).powf(1.2)
+                * ((hu * 4.0).min(1.0) * FRAC_PI_2).sin()
+                * (max_radius * 0.65);
+            let bull_crest = if hu < 0.45 {
+                ((hu / 0.45) * FRAC_PI_2).sin() * (max_radius * 1.35)
+            } else {
+                (((1.0 - hu) / 0.55).max(0.0)).powf(1.6) * (max_radius * 0.75)
+            };
+            let crest_add = calf_bump * (1.0 - bio.female_phase)
+                + fem_wedge * bio.female_phase * (1.0 - bio.bull_phase * 0.4)
+                + bull_crest * bio.bull_phase;
+            let bot = max_radius * lerp(0.32, 0.96, ((hu * 1.3).min(1.0) * FRAC_PI_2).sin());
+            (base_top + crest_add, bot)
+        } else if u < 0.68 {
+            let mu = (u - 0.24) / 0.44;
+            let env = (mu * PI * 0.48).cos();
+            (max_radius * 0.95 * env, max_radius * 0.98 * env)
+        } else {
+            let tu = (u - 0.68) / 0.32;
+            let taper = lerp(0.48, 0.13, tu.powf(0.85));
+            (max_radius * taper, max_radius * taper)
+        };
+
+        spine.push(SpineNode {
+            x,
+            y,
+            r_top: r_top.max(1.2),
+            r_bot: r_bot.max(1.2),
+            r: (r_top + r_bot) * 0.5,
+            u,
+        });
+    }
+
+    // Helper: get spine node and local forward/normal unit vectors at normalized position `u`
+    let frame_at = |u_val: f64| -> (SpineNode, f64, f64, f64, f64) {
+        let idx = ((u_val * (spine.len() - 1) as f64).round() as usize).min(spine.len() - 1);
+        let p = spine[idx];
+        let prev = spine[idx.saturating_sub(1)];
+        let next = spine[(idx + 1).min(spine.len() - 1)];
+        // Forward vector points from tail (next) toward head (prev)
+        let fx = prev.x - next.x;
+        let fy = prev.y - next.y;
+        let flen = fx.hypot(fy).max(1e-6);
+        let tx = fx / flen;
+        let ty = fy / flen;
+        // Outward normal (ventral/belly side when moving left-to-right over the arc)
+        let nx = -ty;
+        let ny = tx;
+        (p, tx, ty, nx, ny)
+    };
+
+    let mut parts = Vec::new();
+    let fin_scale = bio.fin_stubbiness;
+    let loop_turn = t * TAU;
+    // Realistic hydrodynamic wing sweep: tucked back during surge/dive, flared wide at the apex
+    let apex_flare = (loop_turn.sin()).max(0.0);
+    let wing_sweep_back = lerp(0.42, 0.18, apex_flare);
+    let wing_outward = lerp(0.62, 1.02, apex_flare);
+    let wing_feather = (loop_turn * 2.0 - 0.7).sin() * (max_radius * 0.24);
+    let bank = roll.sin();
+
+    // Near-side (foreground) pectoral scythe-wing (sweeps naturally in local whale coordinates)
+    let (m_pt, mtx, mty, mnx, mny) = frame_at(0.36);
+    let wing_len = max_radius * 3.45 * fin_scale;
+    let near_spread = (0.85 + 0.15 * bank) * wing_outward;
+    parts.push(AppendagePart {
+        z: 3,
+        kind: PartKind::MainWing,
+        pts: vec![
+            pt_node(
+                m_pt.x + mnx * m_pt.r_bot * 0.45,
+                m_pt.y + mny * m_pt.r_bot * 0.45,
+                max_radius * 0.44,
+                0.0,
+            ),
+            pt_node(
+                m_pt.x - mtx * (wing_len * (0.18 + wing_sweep_back * 0.35))
+                    + mnx * (m_pt.r_bot * 0.45 + wing_len * 0.42 * near_spread),
+                m_pt.y - mty * (wing_len * (0.18 + wing_sweep_back * 0.35))
+                    + mny * (m_pt.r_bot * 0.45 + wing_len * 0.42 * near_spread)
+                    - mnx * wing_feather * 0.25,
+                max_radius * 0.36,
+                0.33,
+            ),
+            pt_node(
+                m_pt.x - mtx * (wing_len * (0.55 + wing_sweep_back * 0.55))
+                    + mnx * (m_pt.r_bot * 0.35 + wing_len * 0.74 * near_spread),
+                m_pt.y - mty * (wing_len * (0.55 + wing_sweep_back * 0.55))
+                    + mny * (m_pt.r_bot * 0.35 + wing_len * 0.74 * near_spread)
+                    - mnx * wing_feather * 0.65,
+                max_radius * 0.22,
+                0.66,
+            ),
+            pt_node(
+                m_pt.x - mtx * (wing_len * (0.92 + wing_sweep_back * 0.65))
+                    + mnx * (m_pt.r_bot * 0.25 + wing_len * 0.88 * near_spread),
+                m_pt.y - mty * (wing_len * (0.92 + wing_sweep_back * 0.65))
+                    + mny * (m_pt.r_bot * 0.25 + wing_len * 0.88 * near_spread)
+                    - mnx * wing_feather,
+                1.1,
+                1.0,
+            ),
+        ],
+    });
+
+    // Far-side (background) pectoral wing foreshortened behind the body
+    let far_spread = 0.52 - 0.15 * bank;
+    parts.push(AppendagePart {
+        z: -3,
+        kind: PartKind::MainWing,
+        pts: vec![
+            pt_node(
+                m_pt.x - mnx * m_pt.r_top * 0.35,
+                m_pt.y - mny * m_pt.r_top * 0.35,
+                max_radius * 0.34,
+                0.0,
+            ),
+            pt_node(
+                m_pt.x - mtx * (wing_len * 0.28) - mnx * (wing_len * 0.45 * far_spread),
+                m_pt.y - mty * (wing_len * 0.28) - mny * (wing_len * 0.45 * far_spread),
+                max_radius * 0.24,
+                0.5,
+            ),
+            pt_node(
+                m_pt.x - mtx * (wing_len * 0.72) - mnx * (wing_len * 0.65 * far_spread),
+                m_pt.y - mty * (wing_len * 0.72) - mny * (wing_len * 0.65 * far_spread),
+                1.0,
+                1.0,
+            ),
+        ],
+    });
+
+    // Opercular fin + long trailing kuru neural whip (curving along wake)
+    let (op_pt, otx, oty, onx, ony) = frame_at(0.24);
+    let op_len = max_radius * 1.35 * fin_scale;
+    parts.push(AppendagePart {
+        z: 2,
+        kind: PartKind::Opercular,
+        pts: vec![
+            pt_node(
+                op_pt.x + onx * op_pt.r_bot * 0.45,
+                op_pt.y + ony * op_pt.r_bot * 0.45,
+                max_radius * 0.24,
+                0.0,
+            ),
+            pt_node(
+                op_pt.x - otx * op_len * 0.48 + onx * (op_pt.r_bot * 0.5 + op_len * 0.55),
+                op_pt.y - oty * op_len * 0.48 + ony * (op_pt.r_bot * 0.5 + op_len * 0.55),
+                max_radius * 0.19,
+                0.5,
+            ),
+            pt_node(
+                op_pt.x - otx * op_len * 0.85 + onx * (op_pt.r_bot * 0.4 + op_len * 0.75),
+                op_pt.y - oty * op_len * 0.85 + ony * (op_pt.r_bot * 0.4 + op_len * 0.75),
+                1.0,
+                1.0,
+            ),
+        ],
+    });
+
+    if bio.kuru_scale > 0.05 {
+        let k_len = max_radius * 2.6 * bio.kuru_scale;
+        parts.push(AppendagePart {
+            z: 1,
+            kind: PartKind::Kuru,
+            pts: vec![
+                pt_node(
+                    op_pt.x - otx * 2.0 + onx * op_pt.r_bot * 0.6,
+                    op_pt.y - oty * 2.0 + ony * op_pt.r_bot * 0.6,
+                    1.1,
+                    0.0,
+                ),
+                pt_node(
+                    op_pt.x - otx * k_len * 0.6 + onx * (op_pt.r_bot * 0.75 + k_len * 0.25),
+                    op_pt.y - oty * k_len * 0.6 + ony * (op_pt.r_bot * 0.75 + k_len * 0.25),
+                    0.9,
+                    0.5,
+                ),
+                pt_node(
+                    op_pt.x - otx * k_len * 1.15 + onx * (op_pt.r_bot * 0.65 + k_len * 0.18),
+                    op_pt.y - oty * k_len * 1.15 + ony * (op_pt.r_bot * 0.65 + k_len * 0.18)
+                        - wing_feather * 0.5,
+                    0.7,
+                    1.0,
+                ),
+            ],
+        });
+    }
+
+    // Crimson lower-jaw scoop for mature female / bull Tulkuns (like Payakan image 1)
+    if bio.female_phase > 0.2 || bio.bull_phase > 0.2 {
+        let (j_pt, jtx, jty, jnx, jny) = frame_at(0.06);
+        let j_len = max_radius * 0.85 * bio.female_phase.max(bio.bull_phase);
+        parts.push(AppendagePart {
+            z: 2,
+            kind: PartKind::CrimsonScoop,
+            pts: vec![
+                pt_node(j_pt.x + jnx * 1.5, j_pt.y + jny * 1.5, max_radius * 0.22, 0.0),
+                pt_node(
+                    j_pt.x + jtx * j_len * 0.35 + jnx * (j_len * 0.65),
+                    j_pt.y + jty * j_len * 0.35 + jny * (j_len * 0.65),
+                    max_radius * 0.14,
+                    0.5,
+                ),
+                pt_node(
+                    j_pt.x + jtx * j_len * 0.18 + jnx * (j_len * 1.05),
+                    j_pt.y + jty * j_len * 0.18 + jny * (j_len * 1.05),
+                    0.9,
+                    1.0,
+                ),
+            ],
+        });
+    }
+
+    // Caudal tail flukes aligned to the tail tangent
+    let (c_pt, ctx_dir, cty_dir, cnx, cny) = frame_at(0.96);
+    let c_len = max_radius * 2.1 * fin_scale;
+    for side in [-1.0_f64, 1.0_f64] {
+        parts.push(AppendagePart {
+            z: if side > 0.0 { 2 } else { -2 },
+            kind: PartKind::Fluke,
+            pts: vec![
+                pt_node(c_pt.x, c_pt.y, max_radius * 0.24, 0.0),
+                pt_node(
+                    c_pt.x - ctx_dir * c_len * 0.55 + cnx * side * c_len * 0.36,
+                    c_pt.y - cty_dir * c_len * 0.55 + cny * side * c_len * 0.36,
+                    max_radius * 0.30,
+                    0.5,
+                ),
+                pt_node(
+                    c_pt.x - ctx_dir * c_len * 1.02 + cnx * side * c_len * 0.58,
+                    c_pt.y - cty_dir * c_len * 1.02 + cny * side * c_len * 0.58,
+                    1.0,
+                    1.0,
+                ),
+            ],
+        });
+    }
+
+    parts.sort_by_key(|p| -p.z);
+    let (exit_x, _) = breach_path_raw(0.0, w, h, water_y, breach_power);
+    let (entry_x, _) = breach_path_raw(0.5, w, h, water_y, breach_power);
+    (spine, parts, exit_x, entry_x, arc.entry_t)
+}
+
+fn shade_breach_part(
+    part: &AppendagePart,
+    s: &SampleHit,
+    bio: &TulkunBiology,
+    coat: &TulkunCoat,
+    light: &[f64; 3],
+    px: u32,
+    py: u32,
+) -> [u8; 4] {
+    let is_rim = s.dist > s.active_r - 0.7 && s.active_r > 1.6;
+    let ramp = match part.kind {
+        PartKind::MainWing | PartKind::Opercular => {
+            if s.u > 0.62 || s.lat_frac.abs() > 0.38 {
+                &coat.cream
+            } else if bio.maturity < 0.4 {
+                &coat.belly
+            } else {
+                &coat.armor
+            }
+        }
+        PartKind::Fluke => {
+            let fluke_darken = smooth_noise(s.u * 6.0, s.lat_frac * 4.0, 55);
+            if fluke_darken < bio.maturity * 1.15 {
+                if bio.maturity < 0.45 {
+                    &coat.belly
+                } else {
+                    &coat.armor
+                }
+            } else {
+                &coat.cream
+            }
+        }
+        PartKind::CrimsonScoop => &coat.crest_core,
+        PartKind::Kuru => &coat.belly,
+        PartKind::AuxFlipper => {
+            if bio.maturity < 0.35 {
+                &coat.belly
+            } else {
+                &coat.armor
+            }
+        }
+    };
+    if is_rim {
+        return ramp[0];
+    }
+    let nz = (1.0 - (s.nx * s.nx + s.ny * s.ny)).max(0.0).sqrt();
+    let bright = 0.26 + 0.72 * (s.nx * light[0] + s.ny * light[1] + nz * light[2]).max(0.0);
+    choose_shade(ramp, bright, px, py)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_breach_water_and_splash(
+    rgba_pixels: &mut [[u8; 4]],
+    w: u32,
+    h: u32,
+    water_y: f64,
+    t: f64,
+    loop_turn: f64,
+    exit_x: f64,
+    entry_x: f64,
+    entry_t: f64,
+    breach_power: f64,
+    coat: &TulkunCoat,
+) {
+    let wy_base = water_y.round() as i32;
+
+    // 1. Fade submerged Tulkun silhouette smoothly below the waterline (transparent ocean, no blocky fill)
+    for px in 0..w {
+        let xf = f64::from(px);
+        let wave_main = (xf * 0.08 + loop_turn * 2.0).sin() * 2.2
+            + (xf * 0.19 - loop_turn * 1.0).cos() * 0.9;
+        let surf_y = wy_base + wave_main.round() as i32;
+
+        for py in (surf_y.max(0) as u32)..h {
+            let pyi = py as i32;
+            let idx = (py * w + px) as usize;
+            if pyi > surf_y && rgba_pixels[idx][3] != 0 {
+                let depth = ((f64::from(pyi - surf_y)) / 36.0).clamp(0.0, 1.0);
+                let alpha = ((1.0 - depth * 0.78) * 185.0) as u8;
+                let [r, g, b, _] = rgba_pixels[idx];
+                rgba_pixels[idx] = [
+                    (f64::from(r) * 0.30 + 12.0) as u8,
+                    (f64::from(g) * 0.50 + 34.0) as u8,
+                    (f64::from(b) * 0.65 + 58.0) as u8,
+                    alpha,
+                ];
+            }
+        }
+
+        // 2. Stylized crisp pixel-art ocean wave ribbons (3 layered crests, clean on light & dark themes)
+        let draw_wave_px = |pixels: &mut [[u8; 4]], y: i32, col: [u8; 4]| {
+            if y >= 1 && y < h as i32 - 1 {
+                pixels[(y as u32 * w + px) as usize] = col;
+            }
+        };
+
+        // Main foreground wave crest (2px foam + teal body)
+        let foam = (xf * 0.14 + loop_turn * 2.0).sin() > -0.10;
+        draw_wave_px(
+            rgba_pixels,
+            surf_y,
+            if foam { coat.cream[3] } else { coat.belly[3] },
+        );
+        draw_wave_px(rgba_pixels, surf_y + 1, coat.belly[2]);
+
+        // Secondary ripple ribbons below the main crest
+        let r1 = surf_y + 6 + ((xf * 0.10 - loop_turn * 1.5).sin() * 1.4).round() as i32;
+        if (xf * 0.09 + loop_turn).cos() > -0.25 {
+            draw_wave_px(rgba_pixels, r1, coat.belly[2]);
+        }
+        let r2 = surf_y + 13 + ((xf * 0.08 + loop_turn * 1.0).cos() * 1.4).round() as i32;
+        if (xf * 0.07 - loop_turn).sin() > 0.05 {
+            draw_wave_px(rgba_pixels, r2, coat.belly[1]);
+        }
+    }
+
+    // 3. Frothy pixel-art splash curtains & ballistic droplets at breach exit and dive entry
+    let splash_scale = lerp(0.45, 1.0, breach_power);
+    let droplets = lerp(20.0, 48.0, breach_power).round() as usize;
+    let draw_splash = |pixels: &mut [[u8; 4]], cx: f64, phase: f64| {
+        if !(0.0..=1.0).contains(&phase) {
+            return;
+        }
+        let intensity = (phase * PI).sin();
+        let spread = (16.0 + phase * 26.0) * splash_scale;
+        let height = 38.0 * intensity * splash_scale;
+
+        let ring_r = ((12.0 + phase * 22.0) * splash_scale).round() as i32;
+        for dx in -ring_r..=ring_r {
+            let sx = cx.round() as i32 + dx;
+            if sx >= 1 && sx < (w as i32 - 1) && (dx.abs() % 2 == 0 || dx.abs() > ring_r - 3) {
+                let wave = ((f64::from(sx) * 0.08 + loop_turn * 2.0).sin() * 2.2).round() as i32;
+                let sy = (wy_base + wave).clamp(1, h as i32 - 2);
+                pixels[(sy as u32 * w + sx as u32) as usize] = coat.cream[3];
+            }
+        }
+
+        let denom = droplets.saturating_sub(1).max(1) as f64;
+        for k in 0..droplets {
+            let fk = (k as f64 / denom) * 2.0 - 1.0;
+            let jitter = smooth_noise(fk * 7.0, phase * 5.0, 91 + k as u64) * 8.0 * splash_scale;
+            let dx = fk * spread;
+            let dy = -height * (1.0 - fk * fk * 0.68) - jitter + phase * phase * 20.0 * splash_scale;
+            let sx = (cx + dx).round() as i32;
+            let sy = (water_y + dy).round() as i32;
+            if sx >= 1 && sx < (w as i32 - 1) && sy >= 1 && sy < (h as i32 - 1) {
+                let col = if k % 3 == 0 {
+                    coat.cream[3]
+                } else if k % 3 == 1 {
+                    coat.cream[2]
+                } else {
+                    coat.belly[3]
+                };
+                pixels[(sy as u32 * w + sx as u32) as usize] = col;
+                if k % 2 == 0 && sy + 1 < h as i32 - 1 {
+                    pixels[((sy + 1) as u32 * w + sx as u32) as usize] = coat.belly[3];
+                }
+            }
+        }
+    };
+
+    if (0.0..0.34).contains(&t) {
+        draw_splash(rgba_pixels, exit_x, t / 0.34);
+    }
+    let entry_start = (entry_t - 0.16).max(0.32);
+    let entry_dur = 0.36;
+    if t >= entry_start && t <= entry_start + entry_dur {
+        draw_splash(rgba_pixels, entry_x, (t - entry_start) / entry_dur);
     }
 }

@@ -24,12 +24,7 @@ const GIF_TRANSPARENT_INDEX: u8 = 0;
 
 /// Encode a static PNG by repeating each native pixel `EXPORT_SCALE` times in X and Y.
 pub fn encode_png(frame: &TulkunFrame) -> Result<Vec<u8>, String> {
-    encode_scaled_rgba_png(
-        &frame.rgba_pixels,
-        FRAME_WIDTH_PIXELS,
-        FRAME_HEIGHT_PIXELS,
-        EXPORT_SCALE,
-    )
+    encode_scaled_rgba_png(&frame.rgba_pixels, frame.width, frame.height, EXPORT_SCALE)
 }
 
 /// Encode a 1280x640 social preview & annual evolution share card PNG from a 320x160 pixel buffer.
@@ -68,34 +63,35 @@ fn encode_scaled_rgba_png(
     Ok(png_bytes)
 }
 
-/// Encode a seamless animated GIF at `EXPORT_WIDTH x EXPORT_HEIGHT` repeating forever at `FRAMES_PER_SECOND`.
+/// Encode a seamless animated GIF at `2x` native resolution repeating forever at `FRAMES_PER_SECOND`.
 pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
     if frames.is_empty() {
         return Err("GIF requires at least one frame".to_owned());
     }
 
+    let native_w = frames[0].width;
+    let native_h = frames[0].height;
+    let out_w = native_w * EXPORT_SCALE;
+    let out_h = native_h * EXPORT_SCALE;
+
     let mut gif_bytes = Vec::new();
     {
-        let mut encoder = gif::Encoder::new(
-            &mut gif_bytes,
-            EXPORT_WIDTH as u16,
-            EXPORT_HEIGHT as u16,
-            &[],
-        )
-        .map_err(|e| e.to_string())?;
+        let mut encoder = gif::Encoder::new(&mut gif_bytes, out_w as u16, out_h as u16, &[])
+            .map_err(|e| e.to_string())?;
         encoder
             .set_repeat(gif::Repeat::Infinite)
             .map_err(|e| e.to_string())?;
 
         for (frame_index, frame) in frames.iter().enumerate() {
-            let [box_left, box_top, box_width, box_height] = find_drawn_box(&frame.rgba_pixels);
+            let [box_left, box_top, box_width, box_height] =
+                find_drawn_box(&frame.rgba_pixels, frame.width, frame.height);
             let mut palette_indices: BTreeMap<[u8; 3], u8> = BTreeMap::new();
             let mut palette_channels = vec![0_u8; 3];
             let mut native_indices = Vec::with_capacity((box_width * box_height) as usize);
 
             for ny in box_top..box_top + box_height {
                 for nx in box_left..box_left + box_width {
-                    let [r, g, b, a] = frame.rgba_pixels[(ny * FRAME_WIDTH_PIXELS + nx) as usize];
+                    let [r, g, b, a] = frame.rgba_pixels[(ny * frame.width + nx) as usize];
                     let pal_idx = if a == 0 {
                         GIF_TRANSPARENT_INDEX
                     } else if let Some(&idx) = palette_indices.get(&[r, g, b]) {
@@ -145,16 +141,16 @@ pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
     Ok(gif_bytes)
 }
 
-fn find_drawn_box(pixels: &[[u8; 4]]) -> [u32; 4] {
-    let mut left = FRAME_WIDTH_PIXELS;
-    let mut top = FRAME_HEIGHT_PIXELS;
+fn find_drawn_box(pixels: &[[u8; 4]], w: u32, h: u32) -> [u32; 4] {
+    let mut left = w;
+    let mut top = h;
     let mut right = 0_u32;
     let mut bottom = 0_u32;
 
     for (idx, px) in pixels.iter().enumerate() {
         if px[3] != 0 {
-            let x = idx as u32 % FRAME_WIDTH_PIXELS;
-            let y = idx as u32 / FRAME_WIDTH_PIXELS;
+            let x = idx as u32 % w;
+            let y = idx as u32 / w;
             left = left.min(x);
             top = top.min(y);
             right = right.max(x);
@@ -175,7 +171,7 @@ fn elapsed_hundredths(frame_index: usize) -> u16 {
 }
 
 /// Build an HTML preview page showing `tulkun.gif` and `tulkun.png` on GitHub Light and Dark backgrounds.
-pub fn encode_preview_html(caption: &str) -> String {
+pub fn encode_preview_html(caption: &str, export_width: u32, export_height: u32) -> String {
     let escaped = caption
         .replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -203,15 +199,15 @@ pub fn encode_preview_html(caption: &str) -> String {
 <section class="dark">
 <h2>GitHub Dark Mode</h2>
 <div class="images">
-<figure><img src="tulkun.gif" width="{EXPORT_WIDTH}" height="{EXPORT_HEIGHT}" alt="The Tulkun swimming"><figcaption>tulkun.gif (Animated 15 FPS)</figcaption></figure>
-<figure><img src="tulkun.png" width="{EXPORT_WIDTH}" height="{EXPORT_HEIGHT}" alt="The Tulkun still"><figcaption>tulkun.png (Static Still)</figcaption></figure>
+<figure><img src="tulkun.gif" width="{export_width}" height="{export_height}" alt="The Tulkun swimming"><figcaption>tulkun.gif (Animated 15 FPS)</figcaption></figure>
+<figure><img src="tulkun.png" width="{export_width}" height="{export_height}" alt="The Tulkun still"><figcaption>tulkun.png (Static Still)</figcaption></figure>
 </div>
 </section>
 <section class="light">
 <h2>GitHub Light Mode</h2>
 <div class="images">
-<figure><img src="tulkun.gif" width="{EXPORT_WIDTH}" height="{EXPORT_HEIGHT}" alt="The Tulkun swimming"><figcaption>tulkun.gif (Animated 15 FPS)</figcaption></figure>
-<figure><img src="tulkun.png" width="{EXPORT_WIDTH}" height="{EXPORT_HEIGHT}" alt="The Tulkun still"><figcaption>tulkun.png (Static Still)</figcaption></figure>
+<figure><img src="tulkun.gif" width="{export_width}" height="{export_height}" alt="The Tulkun swimming"><figcaption>tulkun.gif (Animated 15 FPS)</figcaption></figure>
+<figure><img src="tulkun.png" width="{export_width}" height="{export_height}" alt="The Tulkun still"><figcaption>tulkun.png (Static Still)</figcaption></figure>
 </div>
 </section>
 </body>
