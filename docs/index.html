@@ -568,7 +568,7 @@
         });
       }
 
-      const isCalf = bio.maturity < 0.40;
+      const isCalf = bio.maturity < 0.36;
       const LIGHT = [-0.30, -0.62, 0.72];
       const fgBlades = blades.filter(b => b.blade.z > 0).sort((a, b) => b.blade.z - a.blade.z);
       const bgBlades = blades.filter(b => b.blade.z < 0).sort((a, b) => b.blade.z - a.blade.z);
@@ -594,6 +594,17 @@
           const isTrim = hit.normLat < -0.45 || hit.normLat > 0.48 || (hit.s > 0.70 && hit.edgeDist < 1.3);
           ramp = isTrim ? coat.cream : (isCalf ? coat.calfBlue : coat.armor);
           br = isTrim ? 0.58 + 0.32 * (1 - Math.abs(hit.normLat)) : 0.22 + 0.32 * (1 - Math.abs(hit.normLat));
+        } else if (kind === 'crest') {
+          if (hit.normLat < -0.44) {
+            ramp = (hit.s < 0.28 && bio.femalePhase > 0.35 && bio.bullPhase < 0.4) ? coat.tipGreen : coat.cream;
+            br = 0.64 + 0.28 * (1 - hit.s * 0.4);
+          } else if (hit.normLat > 0.50) {
+            ramp = coat.armor;
+            br = 0.20;
+          } else {
+            ramp = coat.crestRed;
+            br = 0.24 + 0.40 * (1 - Math.abs(hit.normLat));
+          }
         }
         const c = chooseShade(ramp, br, px, py);
         nativeBuf[pIdx] = c[0]; nativeBuf[pIdx + 1] = c[1]; nativeBuf[pIdx + 2] = c[2]; nativeBuf[pIdx + 3] = 255;
@@ -631,33 +642,44 @@
           const b = sampleChain(spine, sx, sy);
           if (b) {
             if (bio.bullPhase > 0.35 && b.u > 0.08 && b.u < 0.18 && b.ny < -0.55 && (b.u - 0.08) / 0.10 < 0.65 * bio.bullPhase) continue;
-            let ramp = bio.maturity < 0.38 ? coat.calfBlue : coat.armor;
-            const isVentral = b.ny > 0.12;
-            if (isVentral) ramp = (bio.maturity < 0.55 || b.u < 0.35) ? coat.cream : coat.calfBlue;
-            if (b.u < 0.18 && b.ny < -0.38) {
-              ramp = (bio.femalePhase > 0.3 && bio.bullPhase < 0.4 && b.u < 0.04) ? coat.tipGreen : coat.crestRed;
-            }
-            if (b.u > 0.03 && b.u < 0.22 && b.ny > -0.15 && b.ny < 0.68) {
-              const tooth = Math.sin((b.u - 0.03) * bio.jawToothCount * 32.0);
-              ramp = b.ny > 0.15 + Math.max(0, tooth) * 0.32 ? coat.cream : (bio.maturity < 0.38 ? coat.calfBlue : coat.armor);
-            }
-            if (!isVentral && b.u > 0.18) {
-              const swirl = Math.sin(b.u * 34.0 - b.ny * 5.0) + 0.5 * Math.cos(b.u * 19.0 + b.ny * 7.0);
-              if (swirl > lerp(0.15, 1.18, bio.maturity)) ramp = coat.cream;
+            let ramp = isCalf ? coat.calfBlue : coat.armor;
+            let br = 0.26 + 0.52 * Math.max(0, Math.min(1, -b.ny * 0.5 + 0.5));
+            if (isCalf) {
+              const p = smoothNoise(b.u * 9.5, b.ny * 4.2, 42);
+              if (b.ny > 0.16 || (b.u > 0.03 && (p > 0.51 || Math.sin(b.u * 19.0 - b.ny * 3.5 + p * 2.2) > 0.68))) {
+                ramp = coat.cream;
+                br = 0.52 + 0.40 * (1 - Math.abs(b.ny));
+              }
+            } else {
+              const isVentral = b.ny > 0.14;
+              if (isVentral) {
+                if (b.u < 0.34 && (b.ny > 0.32 || b.u < 0.20)) {
+                  ramp = coat.cream;
+                  br = 0.58 + 0.28 * (1 - b.ny * 0.5);
+                } else {
+                  ramp = coat.calfBlue;
+                  br = 0.42 + 0.32 * (1 - b.ny * 0.4);
+                }
+              }
+              if (b.u < 0.18 && b.ny < -0.38) {
+                ramp = (bio.femalePhase > 0.3 && bio.bullPhase < 0.4 && b.u < 0.04) ? coat.tipGreen : coat.crestRed;
+              }
+              if (b.u > 0.03 && b.u < 0.22 && b.ny > -0.15 && b.ny < 0.68) {
+                const tooth = Math.sin((b.u - 0.03) * bio.jawToothCount * 32.0);
+                if (b.ny <= 0.15 + Math.max(0, tooth) * 0.32) ramp = coat.armor;
+                else { ramp = coat.cream; br = 0.64 + 0.30 * (1 - b.ny); }
+              }
+              if (!isVentral && b.u > 0.22 && Math.abs(Math.sin(b.u * 24.0 - b.ny * 4.2) + 0.45 * Math.cos(b.u * 14.0 + b.ny * 5.0)) < 0.16) {
+                ramp = b.u < 0.42 ? coat.cream : coat.calfBlue;
+                br = 0.56;
+              }
             }
             if (Math.abs(b.u - 0.185) * bodyLen * fitScale < 2.2 && Math.abs(b.ny - 0.02) * b.activeR < 2.2) {
               nativeBuf[pIdx] = 240; nativeBuf[pIdx + 1] = 175; nativeBuf[pIdx + 2] = 95; nativeBuf[pIdx + 3] = 255;
               continue;
             }
-            if (b.dist > b.activeR - 0.8) {
-              const c = ramp[0];
-              nativeBuf[pIdx] = c[0]; nativeBuf[pIdx + 1] = c[1]; nativeBuf[pIdx + 2] = c[2]; nativeBuf[pIdx + 3] = 255;
-              continue;
-            }
-            const nz = Math.sqrt(Math.max(0, 1 - (b.nx * b.nx + b.ny * b.ny)));
-            let bright = 0.24 + 0.74 * Math.max(0, b.nx * LIGHT[0] + b.ny * LIGHT[1] + nz * LIGHT[2]);
-            if (b.ny > 0.2 && b.u > 0.45 && b.u < 0.85 && Math.sin(b.u * 65.0) > 0.62) bright -= 0.22;
-            const c = chooseShade(ramp, bright, px, py);
+            if (b.dist > b.activeR - 1.0 && b.activeR > 2.2) br *= 0.66;
+            const c = chooseShade(ramp, br, px, py);
             nativeBuf[pIdx] = c[0]; nativeBuf[pIdx + 1] = c[1]; nativeBuf[pIdx + 2] = c[2]; nativeBuf[pIdx + 3] = 255;
             continue;
           }
@@ -992,29 +1014,18 @@
         for (let i = 0; i <= 38; i++) {
           const u = i / 38, [x, y] = cubicBezier2D(p0, p1, p2, p3, u), wave = Math.sin(u * Math.PI * 2.1 - ph) * mr * 0.20 * Math.pow(u, 1.2);
           let rt, rb;
-          if (u < 0.24) { const hu = u / 0.24; rt = mr * lerp(0.42, 0.96, Math.pow(hu, 0.55)) + Math.sin(hu * Math.PI) * mr * 0.16 * (1 - bio.femalePhase) + Math.pow(Math.max(1 - hu, 0), 1.2) * Math.sin(Math.min(hu * 3.8, 1) * Math.PI * 0.5) * mr * 0.38 * Math.max(bio.femalePhase, bio.bullPhase); rb = mr * lerp(0.36, 1.00, Math.sin(Math.min(hu * 1.35, 1) * Math.PI * 0.5)); }
+          if (u < 0.24) {
+            const hu = u / 0.24;
+            const bullC = hu < 0.45 ? Math.sin((hu / 0.45) * 1.57) * (mr * 1.35) : Math.pow(Math.max(0, (1 - hu) / 0.55), 1.6) * (mr * 0.75);
+            const femW = Math.pow(Math.max(0, 1 - hu), 1.2) * Math.sin(Math.min(1, hu * 4) * 1.57) * (mr * 0.65);
+            rt = mr * lerp(0.38, 0.92, Math.pow(hu, 0.55)) + Math.sin(hu * Math.PI) * mr * 0.16 * (1 - bio.femalePhase) + femW * bio.femalePhase * (1 - bio.bullPhase * 0.4) + bullC * bio.bullPhase;
+            rb = mr * lerp(0.32, 0.96, Math.sin(Math.min(1, hu * 1.3) * 1.57));
+          }
           else if (u < 0.64) { const e = Math.cos((u - 0.24) / 0.40 * Math.PI * 0.44); rt = mr * 0.96 * e; rb = mr * 1.02 * e; }
           else { const t = lerp(0.54, 0.15, Math.pow((u - 0.64) / 0.36, 0.85)); rt = mr * t; rb = mr * t; }
           spine.push({ x, y: y + wave, rTop: Math.max(rt, 1), rBot: Math.max(rb, 1), r: (Math.max(rt, 1) + Math.max(rb, 1)) * 0.5, u });
         }
-        const cp = Math.max(bio.femalePhase, bio.bullPhase);
-        let crestBlade = null;
-        if (cp > 0.16) {
-          const [c0x, c0y, , c0rt, , c0ny, , c0nx] = spineFrameAt(spine, 0.04);
-          const [c1x, c1y, , c1rt, , c1ny, , c1nx] = spineFrameAt(spine, 0.10);
-          const [c2x, c2y, , c2rt, , c2ny, , c2nx] = spineFrameAt(spine, 0.16);
-          const [c3x, c3y, , c3rt, , c3ny, , c3nx] = spineFrameAt(spine, 0.22);
-          const arch = mr * (0.20 + 0.16 * bio.bullPhase) * cp;
-          crestBlade = buildCurvedBlade(
-            [c0x + c0nx * (c0rt * 0.72), c0y + c0ny * (c0rt * 0.72)],
-            [c1x + c1nx * (c1rt * 0.88 + arch * 0.85), c1y + c1ny * (c1rt * 0.88 + arch * 0.85)],
-            [c2x + c2nx * (c2rt * 0.90 + arch), c2y + c2ny * (c2rt * 0.90 + arch)],
-            [c3x + c3nx * (c3rt * 0.68), c3y + c3ny * (c3rt * 0.68)],
-            s => leafHalfProfile(s, mr * 0.08, mr * 0.22 * cp, 0.42, 0.16),
-            s => leafHalfProfile(s, mr * 0.06, mr * 0.14 * cp, 0.38, 0.15),
-            2
-          );
-        }
+        const crestBlade = null;
         const [mx, my, , , mrb, mtx, mty, mnx] = spineFrameAt(spine, 0.37), vnx = -mnx, vny = -mtx, wl = mr * lerp(1.95, 3.65, stub), flap = Math.sin(ph - 0.6) * mr * 0.46;
         const nearWing = buildCurvedBlade([mx + vnx * mrb * 0.25, my + vny * mrb * 0.25], [mx + mtx * wl * 0.22 + vnx * (wl * 0.32 + flap * 0.25), my + mty * wl * 0.22 + vny * (wl * 0.32 + flap * 0.25)], [mx + mtx * wl * 0.64 + vnx * (wl * 0.64 + flap * 0.60), my + mty * wl * 0.64 + vny * (wl * 0.64 + flap * 0.60)], [mx + mtx * wl * 1.02 + vnx * (wl * 0.82 + flap * 0.88), my + mty * wl * 1.02 + vny * (wl * 0.82 + flap * 0.88)], s => leafHalfProfile(s, mr * 0.26, mr * lerp(0.36, 0.50, stub), 0.34, 0.12), s => leafHalfProfile(s, mr * 0.20, mr * lerp(0.28, 0.38, stub), 0.28, 0.10), 4);
         const [fx, fy, , frt, , ftx, fty, fnx] = spineFrameAt(spine, 0.33), fny = ftx, fwl = wl * 0.62;
@@ -1054,10 +1065,11 @@
         if (ch) { const ur = ch.normLat > 0.44, ls = ch.normLat < -0.50; const rp = ur && ch.s < 0.28 && bio.femalePhase > 0.35 && bio.bullPhase < 0.4 ? coat.tipGreen : (ur ? coat.cream : (ls ? coat.armor : coat.crestRed)); const br = ur ? 0.64 + 0.28 * (1 - ch.s * 0.4) : (ls ? 0.20 : 0.24 + 0.40 * (1 - Math.abs(ch.normLat))); setPx(px, py, chooseShade(rp, br, px, py)); continue; }
         const b = sampleChain(g.spine, sx, sy);
         if (b) {
+          if (bio.bullPhase > 0.35 && b.u > 0.08 && b.u < 0.18 && b.latFrac < -0.55 && (b.u - 0.08) / 0.10 < 0.65 * bio.bullPhase) continue;
           let rp = isCalf ? coat.calfBlue : coat.armor, br = 0.26 + 0.52 * Math.max(0, Math.min(1, -b.latFrac * 0.5 + 0.5));
           if (isCalf) { const p = smoothNoise(b.u * 9.5, b.latFrac * 4.2, 42); if (b.latFrac > 0.16 || (b.u > 0.03 && (p > 0.51 || Math.sin(b.u * 19 - b.latFrac * 3.5 + p * 2.2) > 0.68))) { rp = coat.cream; br = 0.52 + 0.40 * (1 - Math.abs(b.latFrac)); } }
-          else { const iv = b.latFrac > 0.14; if (iv) { if (b.u < 0.34 && (b.latFrac > 0.32 || b.u < 0.20)) { rp = coat.cream; br = 0.58 + 0.28 * (1 - b.latFrac * 0.5); } else { rp = coat.calfBlue; br = 0.42 + 0.32 * (1 - b.latFrac * 0.4); } } if (b.u > 0.02 && b.u < 0.22 && b.latFrac > -0.06 && b.latFrac < 0.72) { const tooth = Math.max(0, Math.sin((b.u - 0.02) * bio.jawToothCount * 31)); if (b.latFrac < 0.24 + tooth * 0.36) rp = coat.armor; else { rp = coat.cream; br = 0.64 + 0.30 * (1 - b.latFrac); } } if (!iv && b.u > 0.22 && Math.abs(Math.sin(b.u * 24 - b.latFrac * 4.2) + 0.45 * Math.cos(b.u * 14 + b.latFrac * 5)) < 0.16) { rp = b.u < 0.42 ? coat.cream : coat.calfBlue; br = 0.56; } }
-          if (Math.abs(b.u - 0.18) * bio.bodyLen * fitScale < 1.1 && Math.abs(b.latFrac + 0.02) * b.activeR < 1.1) { setPx(px, py, [235, 175, 92]); continue; }
+          else { const iv = b.latFrac > 0.14; if (iv) { if (b.u < 0.34 && (b.latFrac > 0.32 || b.u < 0.20)) { rp = coat.cream; br = 0.58 + 0.28 * (1 - b.latFrac * 0.5); } else { rp = coat.calfBlue; br = 0.42 + 0.32 * (1 - b.latFrac * 0.4); } } if (b.u < 0.18 && b.latFrac < -0.38) rp = (bio.femalePhase > 0.3 && bio.bullPhase < 0.4 && b.u < 0.04) ? coat.tipGreen : coat.crestRed; if (b.u > 0.03 && b.u < 0.22 && b.latFrac > -0.15 && b.latFrac < 0.68) { const tooth = Math.sin((b.u - 0.03) * bio.jawToothCount * 32); if (b.latFrac <= 0.15 + Math.max(0, tooth) * 0.32) rp = coat.armor; else { rp = coat.cream; br = 0.64 + 0.30 * (1 - b.latFrac); } } if (!iv && b.u > 0.22 && Math.abs(Math.sin(b.u * 24 - b.latFrac * 4.2) + 0.45 * Math.cos(b.u * 14 + b.latFrac * 5)) < 0.16) { rp = b.u < 0.42 ? coat.cream : coat.calfBlue; br = 0.56; } }
+          if (Math.abs(b.u - 0.185) * bio.bodyLen * fitScale < 2.2 && Math.abs(b.latFrac - 0.02) * b.activeR < 2.2) { setPx(px, py, [240, 175, 95]); continue; }
           if (b.dist > b.activeR - 1 && b.activeR > 2.2) br *= 0.66; setPx(px, py, chooseShade(rp, br, px, py)); continue;
         }
         if (sampleChain(g.kuruPts, sx, sy)) { setPx(px, py, chooseShade(coat.calfBlue, 0.52, px, py)); continue; }

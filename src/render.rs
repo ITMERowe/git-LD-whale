@@ -497,11 +497,8 @@ pub fn render_swim_frame(
                     continue;
                 }
 
-                let mut ramp = if bio.maturity < 0.38 {
-                    &coat.belly
-                } else {
-                    &coat.armor
-                };
+                let mut ramp = if is_calf { &coat.belly } else { &coat.armor };
+                let mut br = 0.26 + 0.52 * (-b.ny * 0.5 + 0.5).clamp(0.0, 1.0);
 
                 if view == CameraView::Top {
                     let band_noise = (b.u * 38.0 + b.lat_frac.abs() * 5.5).sin();
@@ -510,62 +507,72 @@ pub fn render_swim_frame(
                     } else if band_noise > (bio.maturity * 1.35 - 0.25) {
                         ramp = &coat.cream;
                     }
+                    if b.dist > b.active_r - 0.8 {
+                        rgba_pixels[p_idx] = ramp[0];
+                        continue;
+                    }
                 } else {
-                    let is_ventral = b.ny > 0.12;
-                    if is_ventral {
-                        ramp = if bio.maturity < 0.55 || b.u < 0.35 {
-                            &coat.cream
-                        } else {
-                            &coat.belly
-                        };
-                    }
-                    if b.u < 0.18 && b.ny < -0.38 {
-                        ramp = if bio.female_phase > 0.3 && bio.bull_phase < 0.4 && b.u < 0.04 {
-                            &coat.crest_tip
-                        } else {
-                            &coat.crest_core
-                        };
-                    }
-                    if b.u > 0.03 && b.u < 0.22 && b.ny > -0.15 && b.ny < 0.68 {
-                        let tooth = ((b.u - 0.03) * bio.jaw_tooth_count * 32.0).sin();
-                        ramp = if b.ny > 0.15 + tooth.max(0.0) * 0.32 {
-                            &coat.cream
-                        } else if bio.maturity < 0.38 {
-                            &coat.belly
-                        } else {
-                            &coat.armor
-                        };
-                    }
-                    if !is_ventral && b.u > 0.18 {
-                        let swirl =
-                            (b.u * 34.0 - b.ny * 5.0).sin() + 0.5 * (b.u * 19.0 + b.ny * 7.0).cos();
-                        let threshold = lerp(0.15, 1.18, bio.maturity);
-                        if swirl > threshold {
+                    if is_calf {
+                        let p = smooth_noise(b.u * 9.5, b.ny * 4.2, 42);
+                        if b.ny > 0.16
+                            || (b.u > 0.03
+                                && (p > 0.51
+                                    || (b.u * 19.0 - b.ny * 3.5 + p * 2.2).sin() > 0.68))
+                        {
                             ramp = &coat.cream;
+                            br = 0.52 + 0.40 * (1.0 - b.ny.abs());
+                        }
+                    } else {
+                        let is_ventral = b.ny > 0.14;
+                        if is_ventral {
+                            if b.u < 0.34 && (b.ny > 0.32 || b.u < 0.20) {
+                                ramp = &coat.cream;
+                                br = 0.58 + 0.28 * (1.0 - b.ny * 0.5);
+                            } else {
+                                ramp = &coat.belly;
+                                br = 0.42 + 0.32 * (1.0 - b.ny * 0.4);
+                            }
+                        }
+                        if b.u < 0.18 && b.ny < -0.38 {
+                            ramp = if bio.female_phase > 0.3 && bio.bull_phase < 0.4 && b.u < 0.04 {
+                                &coat.crest_tip
+                            } else {
+                                &coat.crest_core
+                            };
+                        }
+                        if b.u > 0.03 && b.u < 0.22 && b.ny > -0.15 && b.ny < 0.68 {
+                            let tooth = ((b.u - 0.03) * bio.jaw_tooth_count * 32.0).sin();
+                            ramp = if b.ny > 0.15 + tooth.max(0.0) * 0.32 {
+                                &coat.cream
+                            } else {
+                                &coat.armor
+                            };
+                        }
+                        if !is_ventral
+                            && b.u > 0.22
+                            && ((b.u * 24.0 - b.ny * 4.2).sin()
+                                + 0.45 * (b.u * 14.0 + b.ny * 5.0).cos())
+                            .abs()
+                                < 0.16
+                        {
+                            ramp = if b.u < 0.42 { &coat.cream } else { &coat.belly };
+                            br = 0.56;
                         }
                     }
+
                     if (b.u - 0.185).abs() * body_len * fit_scale < 2.2
                         && (b.ny - 0.02).abs() * b.active_r < 2.2
                     {
                         rgba_pixels[p_idx] = [240, 175, 95, 255];
                         continue;
                     }
+
+                    if b.dist > b.active_r - 1.0 && b.active_r > 2.2 {
+                        br *= 0.66;
+                    }
                 }
 
-                if b.dist > b.active_r - 0.8 {
-                    rgba_pixels[p_idx] = ramp[0];
-                    continue;
-                }
-
-                let nz = (1.0 - (b.nx * b.nx + b.ny * b.ny)).max(0.0).sqrt();
-                let mut bright =
-                    0.24 + 0.74 * (b.nx * light[0] + b.ny * light[1] + nz * light[2]).max(0.0);
-
-                if b.ny > 0.2 && b.u > 0.45 && b.u < 0.85 && (b.u * 65.0).sin() > 0.62 {
-                    bright -= 0.22;
-                }
-
-                rgba_pixels[p_idx] = choose_shade(ramp, bright, px as u32, py as u32);
+                rgba_pixels[p_idx] = choose_shade(ramp, br, px as u32, py as u32);
                 continue;
             }
 
@@ -816,7 +823,15 @@ fn shade_side_blade(
             };
             choose_shade(ramp, br, px, py)
         }
-        PartKind::CrimsonScoop => choose_shade(&coat.crest_core, 0.45, px, py),
+        PartKind::CrimsonScoop => {
+            if hit.norm_lat < -0.44 {
+                choose_shade(&coat.cream, 0.64 + 0.28 * (1.0 - hit.s * 0.4), px, py)
+            } else if hit.norm_lat > 0.50 {
+                choose_shade(&coat.armor, 0.20, px, py)
+            } else {
+                choose_shade(&coat.crest_core, 0.24 + 0.40 * (1.0 - hit.norm_lat.abs()), px, py)
+            }
+        }
         PartKind::Kuru => choose_shade(&coat.belly, 0.52, px, py),
     }
 }
@@ -3196,14 +3211,20 @@ fn build_dive_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> DiveScene
         let wave = (u * PI * 2.1 - phase).sin() * mr * 0.20 * u.powf(1.2);
         let (rt, rb) = if u < 0.24 {
             let hu = u / 0.24;
-            let base_t = mr * lerp(0.42, 0.96, hu.powf(0.55));
-            let crest = (hu * PI).sin() * mr * 0.16 * (1.0 - bio.female_phase)
-                + ((1.0 - hu).max(0.0).powf(1.2)
-                    * ((hu * 3.8).min(1.0) * FRAC_PI_2).sin()
-                    * mr
-                    * 0.38
-                    * bio.female_phase.max(bio.bull_phase));
-            let bot = mr * lerp(0.36, 1.00, ((hu * 1.35).min(1.0) * FRAC_PI_2).sin());
+            let base_t = mr * lerp(0.38, 0.92, hu.powf(0.55));
+            let calf_bump = (hu * PI).sin() * (mr * 0.16);
+            let fem_wedge = (1.0 - hu).max(0.0).powf(1.2)
+                * ((hu * 4.0).min(1.0) * FRAC_PI_2).sin()
+                * (mr * 0.65);
+            let bull_crest = if hu < 0.45 {
+                ((hu / 0.45) * FRAC_PI_2).sin() * (mr * 1.35)
+            } else {
+                (((1.0 - hu) / 0.55).max(0.0)).powf(1.6) * (mr * 0.75)
+            };
+            let crest = calf_bump * (1.0 - bio.female_phase)
+                + fem_wedge * bio.female_phase * (1.0 - bio.bull_phase * 0.4)
+                + bull_crest * bio.bull_phase;
+            let bot = mr * lerp(0.32, 0.96, ((hu * 1.3).min(1.0) * FRAC_PI_2).sin());
             (base_t + crest, bot)
         } else if u < 0.64 {
             let env = (((u - 0.24) / 0.40) * PI * 0.44).cos();
@@ -3222,33 +3243,8 @@ fn build_dive_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> DiveScene
         });
     }
 
-    // Sculpted dorsal sensory crest flange (arched CurvedBlade along the brow ridge)
-    let crest_power = bio.female_phase.max(bio.bull_phase);
-    let crest_blade = if crest_power > 0.16 {
-        let (c0x, c0y, _, c0rt, _, _, _, c0nx) = spine_frame_at(&spine, 0.04);
-        let (c1x, c1y, _, c1rt, _, _, _, c1nx) = spine_frame_at(&spine, 0.10);
-        let (c2x, c2y, _, c2rt, _, _, _, c2nx) = spine_frame_at(&spine, 0.16);
-        let (c3x, c3y, _, c3rt, _, _, _, c3nx) = spine_frame_at(&spine, 0.22);
-        let (c0ny, c1ny, c2ny, c3ny) = (
-            spine_frame_at(&spine, 0.04).5,
-            spine_frame_at(&spine, 0.10).5,
-            spine_frame_at(&spine, 0.16).5,
-            spine_frame_at(&spine, 0.22).5,
-        );
-        let arch = mr * (0.20 + 0.16 * bio.bull_phase) * crest_power;
-        Some(build_curved_blade(
-            (c0x + c0nx * (c0rt * 0.72), c0y + c0ny * (c0rt * 0.72)),
-            (c1x + c1nx * (c1rt * 0.88 + arch * 0.85), c1y + c1ny * (c1rt * 0.88 + arch * 0.85)),
-            (c2x + c2nx * (c2rt * 0.90 + arch), c2y + c2ny * (c2rt * 0.90 + arch)),
-            (c3x + c3nx * (c3rt * 0.68), c3y + c3ny * (c3rt * 0.68)),
-            |s| leaf_half_profile(s, mr * 0.08, mr * 0.22 * crest_power, 0.42, 0.16),
-            |s| leaf_half_profile(s, mr * 0.06, mr * 0.14 * crest_power, 0.38, 0.15),
-            2,
-            0.2,
-        ))
-    } else {
-        None
-    };
+    // Head crest is built directly into the Side-style head silhouette (no separate crest_blade)
+    let crest_blade: Option<CurvedBlade> = None;
 
     // Foreground sweeping pectoral scythe-wing (broad curved blade sweeping down-left)
     let (mx, my, _, _, mrb, mtx, mty, mnx) = spine_frame_at(&spine, 0.37);
@@ -3598,8 +3594,17 @@ fn render_dive_frame(
                 }
             }
 
-            // 5. Hydrodynamic 3/4 diving torso
+            // 5. Hydrodynamic 3/4 diving torso with Side-style head silhouette & crest
             if let Some(b) = sample_chain(&g.spine, sx, sy) {
+                if bio.bull_phase > 0.35
+                    && b.u > 0.08
+                    && b.u < 0.18
+                    && b.lat_frac < -0.55
+                    && (b.u - 0.08) / 0.10 < 0.65 * bio.bull_phase
+                {
+                    continue;
+                }
+
                 let mut ramp = if is_calf { &coat.belly } else { &coat.armor };
                 let mut br = 0.26 + 0.52 * (-b.lat_frac * 0.5 + 0.5).clamp(0.0, 1.0);
 
@@ -3623,9 +3628,16 @@ fn render_dive_frame(
                             br = 0.42 + 0.32 * (1.0 - b.lat_frac * 0.4);
                         }
                     }
-                    if b.u > 0.02 && b.u < 0.22 && b.lat_frac > -0.06 && b.lat_frac < 0.72 {
-                        let tooth = ((b.u - 0.02) * bio.jaw_tooth_count * 31.0).sin().max(0.0);
-                        if b.lat_frac < 0.24 + tooth * 0.36 {
+                    if b.u < 0.18 && b.lat_frac < -0.38 {
+                        ramp = if bio.female_phase > 0.3 && bio.bull_phase < 0.4 && b.u < 0.04 {
+                            &coat.crest_tip
+                        } else {
+                            &coat.crest_core
+                        };
+                    }
+                    if b.u > 0.03 && b.u < 0.22 && b.lat_frac > -0.15 && b.lat_frac < 0.68 {
+                        let tooth = ((b.u - 0.03) * bio.jaw_tooth_count * 32.0).sin();
+                        if b.lat_frac <= 0.15 + tooth.max(0.0) * 0.32 {
                             ramp = &coat.armor;
                         } else {
                             ramp = &coat.cream;
@@ -3644,11 +3656,10 @@ fn render_dive_frame(
                     }
                 }
 
-                // Subtle 1px golden eye (no oversized orange square)
-                if (b.u - 0.18).abs() * bio.body_len * fit_scale < 1.1
-                    && (b.lat_frac + 0.02).abs() * b.active_r < 1.1
+                if (b.u - 0.185).abs() * bio.body_len * fit_scale < 2.2
+                    && (b.lat_frac - 0.02).abs() * b.active_r < 2.2
                 {
-                    rgba_pixels[p_idx] = [235, 175, 92, 255];
+                    rgba_pixels[p_idx] = [240, 175, 95, 255];
                     continue;
                 }
 
