@@ -92,7 +92,7 @@ By default (`window: annual`), your Tulkun resets to a **Stage 1 Baby Calf** on 
 | **Stage 2**<br/>**Yearling Calf** | **`150 – 499`**<br/>contributions | <img src="docs/showcase/stage2-yearling/tulkun.gif?v=9" width="320" alt="Stage 2 Yearling Calf" /> | Spine lengthens (`95px`) and slims down; *kuru* neural whips sprout behind the anterior opercular flippers while tail flukes begin darkening at the base. |
 | **Stage 3**<br/>**Adolescent** | **`500 – 1,199`**<br/>contributions | <img src="docs/showcase/stage3-adolescent/tulkun.gif?v=9" width="320" alt="Stage 3 Adolescent" /> | Sensor crest rises and slopes forward; all 6 pectoral and ventral flippers elongate with crisp white leading edges, and secondary pelvic accessory paddles widen under the tail stock. |
 | **Stage 4**<br/>**Mature Tulkun** | **`1,200 – 2,499`**<br/>contributions | <img src="docs/showcase/stage4-female/tulkun.gif?v=9" width="320" alt="Stage 4 Mature Tulkun" /> | Dark charcoal carapace armor replaces the pale calf dorsal patches; forward-jutting sloped maroon sensor crest with an olive-gold front tip, 5 sharp sawtooth jaw triangles, and segmented cerulean tail pleats. |
-| **Stage 5**<br/>**Adult Male Bull** | **`2,500+`**<br/>contributions | <img src="docs/showcase/stage5-bull/tulkun.gif?v=9" width="320" alt="Stage 5 Adult Male Bull" /> | Maximum `186px` leviathan length and full scythe-wing span; towering vertical hooked hammer-crest with concave rear overhang, 6 serrated jaw triangles, and white carapace battle-scars. |
+| **Stage 5**<br/>**Adult Male Bull** | **`2,500+`**<br/>contributions | <img src="docs/showcase/stage5-bull/tulkun.gif?v=11" width="320" alt="Stage 5 Adult Male Bull" /> | Maximum `186px` leviathan length and full scythe-wing span; towering vertical hooked hammer-crest with concave rear overhang, 6 serrated jaw triangles, and white carapace battle-scars. |
 
 ---
 
@@ -102,10 +102,10 @@ You can render your Tulkun from **4 camera angles** using the `view` input (`sid
 
 | Camera Mode | Live Animated Preview | Description |
 | :--- | :---: | :--- |
-| **`view: side`**<br/>*(Default)* | <img src="docs/showcase/stage5-bull/tulkun.gif?v=9" width="360" alt="Side Profile Swim" /> | **Lateral Side Swim**: Displays the hooked hammer-crest, serrated jaw war-stripes, sculpted `CurvedBlade` pectoral scythe-wings and tail flukes, flowing contour patterns, and looping *kuru* whip. |
-| **`view: dive`** | <img src="docs/showcase/view-dive/tulkun.gif?v=9" width="360" alt="3/4 Dynamic Dive" /> | **3/4 Dynamic Dive**: Displays the arched dorsal carapace, matching sculpted head crest, flowing flank contours, and sweeping foreground scythe flipper. |
-| **`view: top`** | <img src="docs/showcase/view-top/tulkun.gif?v=9" width="360" alt="Top-Down Dorsal Swim" /> | **Dorsal Top-Down Swim**: Displays the full wingspan (opercular fins, primary scythe wings, trailing *kuru* whips, pelvic paddles, and twin curved caudal flukes). |
-| **`view: breach`** | <img src="docs/showcase/view-breach/tulkun.gif" width="220" alt="Portrait Breaching Loop" /> | **Portrait Breaching Loop (`480×600`)**: Swims horizontally deep underwater with depth-based translucency, surges out of layered ocean wave ribbons into a ballistic leap with frothy splash plumes, and dives deep back under. |
+| **`view: side`**<br/>*(Default)* | <img src="docs/showcase/stage5-bull/tulkun.gif?v=11" width="360" alt="Side Profile Swim" /> | **Lateral Side Swim**: Displays the hooked hammer-crest, serrated jaw war-stripes, sculpted `CurvedBlade` pectoral scythe-wings and tail flukes, flowing contour patterns, and looping *kuru* whip. |
+| **`view: dive`** | <img src="docs/showcase/view-dive/tulkun.gif?v=11" width="360" alt="3/4 Dynamic Dive" /> | **3/4 Dynamic Dive**: Displays the arched dorsal carapace, matching sculpted head crest, flowing flank contours, and sweeping foreground scythe flipper. |
+| **`view: top`** | <img src="docs/showcase/view-top/tulkun.gif?v=11" width="360" alt="Top-Down Dorsal Swim" /> | **Dorsal Top-Down Swim**: Displays the full wingspan (opercular fins, primary scythe wings, trailing *kuru* whips, pelvic paddles, and twin curved caudal flukes). |
+| **`view: breach`** | <img src="docs/showcase/view-breach/tulkun.gif?v=11" width="220" alt="Portrait Breaching Loop" /> | **Portrait Breaching Loop (`480×600`)**: Swims horizontally deep underwater with depth-based translucency, surges out of layered ocean wave ribbons into a ballistic leap with frothy splash plumes, and dives deep back under. |
 
 ### Stage-Scaled Breaching Physics (`view: breach`)
 
@@ -113,7 +113,7 @@ Breaching power scales with your contribution growth (`breach_power = growth^1.1
 
 | Stage 1: Baby Calf (`50` contributions) | Stage 5: Adult Bull (`2,800` contributions) |
 | :---: | :---: |
-| <img src="docs/showcase/view-breach-calf/tulkun.gif" width="210" alt="Stage 1 Baby Calf Breach" /> | <img src="docs/showcase/view-breach/tulkun.gif" width="210" alt="Stage 5 Adult Bull Breach" /> |
+| <img src="docs/showcase/view-breach-calf/tulkun.gif?v=11" width="210" alt="Stage 1 Baby Calf Breach" /> | <img src="docs/showcase/view-breach/tulkun.gif?v=11" width="210" alt="Stage 5 Adult Bull Breach" /> |
 
 | Stage | Contributions (`annual` or `rolling`) | Apex Jump Height | Horizontal Leap Span | Dive Depth | Splash Scale |
 | :--- | :---: | :---: | :---: | :---: | :---: |
