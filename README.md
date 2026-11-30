@@ -12,7 +12,7 @@ A procedural pixel-art **Tulkun** leviathan for your GitHub profile `README.md` 
 
 ## Quick Start (2-Minute Setup)
 
-> **Instant Generator:** Enter your GitHub username at **[pramudithan.github.io/git-tulkun](https://pramudithan.github.io/git-tulkun/)** to preview all 4 camera views live and copy ready-made Markdown + YAML snippets.
+> **Instant Generator:** Enter your GitHub username at **[pramudithan.github.io/git-tulkun](https://pramudithan.github.io/git-tulkun/)** to preview all 4 camera views live, toggle the `window` (annual/rolling) and `canon` options, and copy ready-made Markdown + YAML snippets (click any line to copy just that line).
 
 **1.** In your GitHub profile repository (`YOUR_USERNAME/YOUR_USERNAME`), add this embed snippet to `README.md` (replace `YOUR_USERNAME` with your GitHub username):
 

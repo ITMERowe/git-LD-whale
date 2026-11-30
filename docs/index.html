@@ -22,6 +22,27 @@
       border: 1px solid #30363d;
       border-radius: 14px;
     }
+    html { scrollbar-width: thin; scrollbar-color: #30363d transparent; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    .code-block {
+      background: #0d1117; border: 1px solid #30363d; border-radius: 10px; padding: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+      color: #c9d1d9; line-height: 1.55; overflow: visible;
+    }
+    .code-line {
+      display: flex; align-items: flex-start; gap: 8px; padding: 1px 8px; border-radius: 6px;
+      cursor: pointer; white-space: pre-wrap; overflow-wrap: anywhere; transition: background .12s;
+    }
+    .code-line:hover { background: rgba(88,166,255,.12); }
+    .code-line.copied { background: rgba(63,185,80,.22); }
+    .code-line .ln { color: #484f58; user-select: none; min-width: 1.4em; text-align: right; flex: none; }
+    .code-line .tx { flex: 1; min-width: 0; }
+    .code-line .cp { flex: none; opacity: 0; font-size: 10px; color: #58a6ff; user-select: none; transition: opacity .12s; }
+    .code-line:hover .cp, .code-line.copied .cp { opacity: 1; }
+    .code-line.copied .cp { color: #3fb950; }
+    @media (hover: none) { .code-line .cp { opacity: .6; } }
     canvas {
       image-rendering: pixelated;
       image-rendering: crisp-edges;
@@ -82,10 +103,20 @@
         </div>
         <span class="text-[11px] text-[#8b949e]">Click any view below to focus &amp; update workflow YAML</span>
       </div>
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 border-t border-[#30363d]/70">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-semibold text-[#8b949e] mr-1" title="Which contributions are counted">Window:</span>
+          <button type="button" data-window="annual" class="win-btn px-3 py-1 rounded-md text-xs font-semibold bg-[#1f6feb] text-white transition" title="Counts from Jan 1; resets every year">Annual</button>
+          <button type="button" data-window="rolling" class="win-btn px-3 py-1 rounded-md text-xs font-semibold bg-[#21262d] border border-[#30363d] text-[#c9d1d9] hover:bg-[#30363d] transition" title="Trailing 365 days; never resets">Rolling</button>
+        </div>
+        <label class="flex items-center gap-2 text-xs font-semibold text-[#8b949e] cursor-pointer select-none" title="Use movie Pandoran colors instead of your GitHub language colors">
+          <input id="canonToggle" type="checkbox" class="accent-[#1f6feb] w-3.5 h-3.5" />
+          Canon colors <span class="font-normal">(movie palette instead of language colors)</span>
+        </label>
+      </div>
     </section>
 
-    <!-- All 4 Camera Views Live Review Grid -->
-    <section class="card p-4 space-y-3">
+    <!-- All 4 Camera Views Live Review Grid -->    <section class="card p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span class="font-semibold text-white">All 4 Camera Views · Live Preview</span>
         <span id="allViewsMeta" class="text-[#8b949e] font-mono">Side · Dive · Top · Breach</span>
@@ -168,9 +199,9 @@
           <h2 class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Step 1: Add to <code class="text-white">README.md</code></h2>
           <button id="copyMdBtn" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[#21262d] border border-[#30363d] text-white hover:bg-[#30363d] transition">Copy Markdown</button>
         </div>
-        <pre id="mdCode" class="text-xs font-mono bg-[#0d1117] border border-[#30363d] rounded-lg p-3.5 overflow-x-auto text-[#c9d1d9] leading-relaxed"></pre>
+        <div id="mdCode" class="code-block"></div>
         <p class="text-xs text-[#8b949e]">
-          Includes a clickable link back to the repository so visitors can discover how your whale was generated.
+          Tip: click any line to copy just that line. Includes a clickable link back to the repository so visitors can discover how your whale was generated.
         </p>
       </div>
 
@@ -179,10 +210,25 @@
           <h2 class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Step 2: Create <code class="text-white">.github/workflows/tulkun.yml</code></h2>
           <button id="copyYamlBtn" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[#21262d] border border-[#30363d] text-white hover:bg-[#30363d] transition">Copy Workflow YAML</button>
         </div>
-        <pre id="yamlCode" class="text-xs font-mono bg-[#0d1117] border border-[#30363d] rounded-lg p-3.5 overflow-x-auto text-[#c9d1d9] leading-relaxed"></pre>
+        <div id="yamlCode" class="code-block"></div>
       </div>
     </section>
 
+    <!-- Setup checklist -->
+    <section class="card p-4 space-y-3">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-[#8b949e]">Setup checklist</h2>
+      <ol class="space-y-2.5 text-xs text-[#c9d1d9]">
+        <li class="flex gap-3"><span class="flex-none w-5 h-5 rounded-full bg-[#1f6feb]/20 border border-[#1f6feb]/40 text-[#58a6ff] text-[11px] font-semibold flex items-center justify-center">1</span>
+          <span>Use your <strong class="text-white">profile repo</strong>, the one named exactly like your username (<code class="text-white">username/username</code>).</span></li>
+        <li class="flex gap-3"><span class="flex-none w-5 h-5 rounded-full bg-[#1f6feb]/20 border border-[#1f6feb]/40 text-[#58a6ff] text-[11px] font-semibold flex items-center justify-center">2</span>
+          <span>Save the Step 2 YAML as <code class="text-white">.github/workflows/tulkun.yml</code> and commit it.</span></li>
+        <li class="flex gap-3"><span class="flex-none w-5 h-5 rounded-full bg-[#1f6feb]/20 border border-[#1f6feb]/40 text-[#58a6ff] text-[11px] font-semibold flex items-center justify-center">3</span>
+          <span><strong class="text-white">Run it once:</strong> Actions tab, "Update Tulkun", then <em>Run workflow</em>. This creates the <code class="text-white">output</code> branch holding your GIF. Until then the README image is broken.</span></li>
+        <li class="flex gap-3"><span class="flex-none w-5 h-5 rounded-full bg-[#1f6feb]/20 border border-[#1f6feb]/40 text-[#58a6ff] text-[11px] font-semibold flex items-center justify-center">4</span>
+          <span>Paste the Step 1 snippet into your <code class="text-white">README.md</code>. Your whale then refreshes daily.</span></li>
+      </ol>
+      <p class="text-[11px] text-[#8b949e]">Troubleshooting: if the run fails to push, enable <em>Settings, Actions, General, Workflow permissions, Read and write permissions</em>.</p>
+    </section>
     <footer class="text-center text-xs text-[#8b949e] pt-4 border-t border-[#30363d]">
       Unofficial fan-made open-source project. <em>Tulkun</em> and <em>Avatar: The Way of Water</em> are trademarks of 20th Century Studios and Lightstorm Entertainment.
     </footer>
@@ -284,8 +330,15 @@
       });
     }
 
+    const CANON_COAT = {
+      armor: [[22, 26, 32], [38, 44, 52], [62, 70, 80], [96, 106, 118]],
+      calfBlue: [[20, 58, 86], [34, 88, 126], [58, 128, 168], [104, 174, 212]],
+      cream: [[124, 132, 138], [172, 180, 186], [216, 222, 226], [248, 250, 252]],
+      crestRed: [[68, 24, 28], [112, 38, 44], [158, 60, 66], [204, 96, 98]],
+      tipGreen: [[98, 112, 64], [142, 158, 88], [184, 198, 122], [220, 232, 164]]
+    };
     function buildCoatFromColors(c1 = [49, 120, 198], c2 = [222, 165, 132], c3 = [53, 114, 165], langs = null) {
-      return {
+      if (useCanon) return { ...CANON_COAT, languages: langs };      return {
         armor: makeRamp(c1, 0.16, 0.58),
         calfBlue: makeRamp(c1, 0.32, 1.25),
         cream: [[124, 132, 138], [172, 180, 186], [216, 222, 226], [248, 250, 252]],
@@ -1192,9 +1245,13 @@
     }
 
     let selectedView = "side";
+    let selectedWindow = "annual";
+    let useCanon = false;
     let primaryUser = "";
     let primaryCommits = 800;
     let primaryCoat = buildCoatFromColors();
+    let primaryColors = null;
+    let friendColors = null;
     let friendUser = "";
     let friendCommits = 350;
     let friendCoat = buildCoatFromColors([222, 165, 132], [49, 120, 198], [65, 184, 131]);
@@ -1230,7 +1287,43 @@
       el.addEventListener("click", () => setSelectedView(el.dataset.view));
     });
 
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      }
+      fallbackCopy(text);
+      return Promise.resolve();
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+    }
+    function renderCode(id, text) {
+      const el = document.getElementById(id);
+      el.dataset.raw = text;
+      el.textContent = "";
+      text.split(/\r?\n/).forEach((line, i) => {
+        const row = document.createElement("div");
+        row.className = "code-line";
+        row.title = "Click to copy this line";
+        const ln = document.createElement("span"); ln.className = "ln"; ln.textContent = String(i + 1);
+        const tx = document.createElement("span"); tx.className = "tx"; tx.textContent = line || " ";
+        const cp = document.createElement("span"); cp.className = "cp"; cp.textContent = "COPY";
+        row.append(ln, tx, cp);
+        row.addEventListener("click", () => {
+          copyText(line);
+          row.classList.add("copied"); cp.textContent = "COPIED";
+          setTimeout(() => { row.classList.remove("copied"); cp.textContent = "COPY"; }, 1200);
+        });
+        el.appendChild(row);
+      });
+    }
+
     function updateSnippets() {
+      const optional = (selectedWindow === "rolling" ? '\n          window: rolling' : '') + (useCanon ? '\n          canon: "true"' : '');
       const yaml = `name: Update Tulkun
 
 on:
@@ -1247,7 +1340,7 @@ jobs:
     steps:
       - uses: PramudithaN/git-tulkun@v1
         with:
-          view: ${selectedView}`;
+          view: ${selectedView}${optional}`;
 
       const userTag = primaryUser || "YOUR_USERNAME";
       const embedW = selectedView === "breach" ? 280 : 640;
@@ -1257,8 +1350,8 @@ jobs:
   </a>
 </p>`;
 
-      document.getElementById("yamlCode").textContent = yaml;
-      document.getElementById("mdCode").textContent = md;
+      renderCode("yamlCode", yaml);
+      renderCode("mdCode", md);
       document.getElementById("primaryCaption").textContent = primaryUser
         ? `@${primaryUser} (${getStageTitle(primaryCommits)} • ${primaryCommits} contributions · view: ${selectedView})`
         : `Demo Whale Preview (${getStageTitle(primaryCommits)} • ${primaryCommits} contributions · view: ${selectedView})`;
@@ -1300,7 +1393,7 @@ jobs:
         const currentYear = new Date().getFullYear();
         const [reposRes, contribRes] = await Promise.all([
           fetch(`https://api.github.com/users/${encodeURIComponent(login)}/repos?per_page=30&sort=updated`).catch(() => null),
-          fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(login)}?y=${currentYear}`).catch(() => null),
+          fetch(`https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(login)}?y=${selectedWindow === "rolling" ? "last" : currentYear}`).catch(() => null),
           minDelay
         ]);
 
@@ -1328,8 +1421,8 @@ jobs:
         let actualCommits = repoFallbackCommits;
         if (contribRes && contribRes.ok) {
           const contribJson = await contribRes.json();
-          if (contribJson && contribJson.total && typeof contribJson.total[currentYear] === "number") {
-            actualCommits = Math.max(0, contribJson.total[currentYear]);
+          if (contribJson && contribJson.total && typeof contribJson.total[selectedWindow === "rolling" ? "lastYear" : currentYear] === "number") {
+            actualCommits = Math.max(0, contribJson.total[selectedWindow === "rolling" ? "lastYear" : currentYear]);
           }
         }
 
@@ -1347,11 +1440,13 @@ jobs:
           friendUser = login;
           friendCommits = actualCommits;
           friendCoat = buildCoatFromColors(c1, c2, c3, langList);
+          friendColors = { c1, c2, c3, langList };
           document.getElementById("friendCaption").textContent = `@${friendUser} (${getStageTitle(friendCommits)} • ${friendCommits} contributions)`;
         } else {
           primaryUser = login;
           primaryCommits = actualCommits;
           primaryCoat = buildCoatFromColors(c1, c2, c3, langList);
+          primaryColors = { c1, c2, c3, langList };
           updateSnippets();
         }
       } catch (_) {
@@ -1359,6 +1454,31 @@ jobs:
         setLoaderVisible(isFriend, false);
       }
     }
+
+        function refreshCoats() {
+      if (primaryColors) primaryCoat = buildCoatFromColors(primaryColors.c1, primaryColors.c2, primaryColors.c3, primaryColors.langList);
+      else primaryCoat = buildCoatFromColors();
+      if (friendColors) friendCoat = buildCoatFromColors(friendColors.c1, friendColors.c2, friendColors.c3, friendColors.langList);
+      updateSnippets();
+    }
+    document.getElementById("canonToggle").addEventListener("change", (e) => {
+      useCanon = e.target.checked;
+      refreshCoats();
+    });
+    document.querySelectorAll(".win-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedWindow = btn.dataset.window;
+        document.querySelectorAll(".win-btn").forEach((b) => {
+          const on = b === btn;
+          b.className = "win-btn px-3 py-1 rounded-md text-xs font-semibold transition " + (on
+            ? "bg-[#1f6feb] text-white"
+            : "bg-[#21262d] border border-[#30363d] text-[#c9d1d9] hover:bg-[#30363d]");
+        });
+        updateSnippets();
+        if (primaryUser) fetchGitHubProfile(primaryUser, false);
+        if (friendUser) fetchGitHubProfile(friendUser, true);
+      });
+    });
 
     document.getElementById("fetchUserBtn").addEventListener("click", () => {
       const u = document.getElementById("userInput").value.trim();
@@ -1386,12 +1506,12 @@ jobs:
       document.getElementById("canvasGrid").className = "grid grid-cols-1 gap-4";
     });
     document.getElementById("copyYamlBtn").addEventListener("click", (e) => {
-      navigator.clipboard.writeText(document.getElementById("yamlCode").textContent);
+      copyText(document.getElementById("yamlCode").dataset.raw);
       e.target.textContent = "Copied!";
       setTimeout(() => { e.target.textContent = "Copy Workflow YAML"; }, 1500);
     });
     document.getElementById("copyMdBtn").addEventListener("click", (e) => {
-      navigator.clipboard.writeText(document.getElementById("mdCode").textContent);
+      copyText(document.getElementById("mdCode").dataset.raw);
       e.target.textContent = "Copied!";
       setTimeout(() => { e.target.textContent = "Copy Markdown"; }, 1500);
     });
