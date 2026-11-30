@@ -4,7 +4,7 @@ A procedural pixel-art **Tulkun** leviathan for your GitHub profile `README.md` 
 
 <p align="center">
   <a href="https://github.com/PramudithaN/git-tulkun">
-    <img src="https://raw.githubusercontent.com/PramudithaN/git-tulkun/output/tulkun/tulkun.gif?v=10" width="640" alt="Live git-tulkun rendered from @PramudithaN's GitHub activity" />
+    <img src="https://raw.githubusercontent.com/PramudithaN/git-tulkun/output/tulkun/tulkun.gif?v=11" width="640" alt="Live git-tulkun rendered from @PramudithaN's GitHub activity" />
   </a>
   <br />
   <em>Live <code>git-tulkun</code> generated from <a href="https://github.com/PramudithaN">@PramudithaN</a>'s current-year GitHub activity (Stage 4: Mature Tulkun)</em>
@@ -88,10 +88,10 @@ By default (`window: annual`), your Tulkun resets to a **Stage 1 Baby Calf** on 
 
 | Stage | Contributions (`annual` or `rolling`) | Live 25 FPS Animation | Anatomical Changes Unlocked |
 | :--- | :---: | :---: | :--- |
-| **Stage 1**<br/>**Baby Calf** | **`0 – 149`**<br/>contributions | <img src="docs/showcase/stage1-calf/tulkun.gif?v=9" width="320" alt="Stage 1 Baby Calf" /> | Defined from `0` contributions upward. Compact `64px` spine, blunt teal-blue snout with a flat oval sensor dimple, light cream dorsal swirl patches, bright cream belly, and stubby fins with pale cream tail flukes. |
-| **Stage 2**<br/>**Yearling Calf** | **`150 – 499`**<br/>contributions | <img src="docs/showcase/stage2-yearling/tulkun.gif?v=9" width="320" alt="Stage 2 Yearling Calf" /> | Spine lengthens (`95px`) and slims down; *kuru* neural whips sprout behind the anterior opercular flippers while tail flukes begin darkening at the base. |
-| **Stage 3**<br/>**Adolescent** | **`500 – 1,199`**<br/>contributions | <img src="docs/showcase/stage3-adolescent/tulkun.gif?v=9" width="320" alt="Stage 3 Adolescent" /> | Sensor crest rises and slopes forward; all 6 pectoral and ventral flippers elongate with crisp white leading edges, and secondary pelvic accessory paddles widen under the tail stock. |
-| **Stage 4**<br/>**Mature Tulkun** | **`1,200 – 2,499`**<br/>contributions | <img src="docs/showcase/stage4-female/tulkun.gif?v=9" width="320" alt="Stage 4 Mature Tulkun" /> | Dark charcoal carapace armor replaces the pale calf dorsal patches; forward-jutting sloped maroon sensor crest with an olive-gold front tip, 5 sharp sawtooth jaw triangles, and segmented cerulean tail pleats. |
+| **Stage 1**<br/>**Baby Calf** | **`0 – 149`**<br/>contributions | <img src="docs/showcase/stage1-calf/tulkun.gif?v=11" width="320" alt="Stage 1 Baby Calf" /> | Defined from `0` contributions upward. Compact `64px` spine, blunt teal-blue snout with a flat oval sensor dimple, light cream dorsal swirl patches, bright cream belly, and stubby fins with pale cream tail flukes. |
+| **Stage 2**<br/>**Yearling Calf** | **`150 – 499`**<br/>contributions | <img src="docs/showcase/stage2-yearling/tulkun.gif?v=11" width="320" alt="Stage 2 Yearling Calf" /> | Spine lengthens (`95px`) and slims down; *kuru* neural whips sprout behind the anterior opercular flippers while tail flukes begin darkening at the base. |
+| **Stage 3**<br/>**Adolescent** | **`500 – 1,199`**<br/>contributions | <img src="docs/showcase/stage3-adolescent/tulkun.gif?v=11" width="320" alt="Stage 3 Adolescent" /> | Sensor crest rises and slopes forward; all 6 pectoral and ventral flippers elongate with crisp white leading edges, and secondary pelvic accessory paddles widen under the tail stock. |
+| **Stage 4**<br/>**Mature Tulkun** | **`1,200 – 2,499`**<br/>contributions | <img src="docs/showcase/stage4-female/tulkun.gif?v=11" width="320" alt="Stage 4 Mature Tulkun" /> | Dark charcoal carapace armor replaces the pale calf dorsal patches; forward-jutting sloped maroon sensor crest with an olive-gold front tip, 5 sharp sawtooth jaw triangles, and segmented cerulean tail pleats. |
 | **Stage 5**<br/>**Adult Male Bull** | **`2,500+`**<br/>contributions | <img src="docs/showcase/stage5-bull/tulkun.gif?v=11" width="320" alt="Stage 5 Adult Male Bull" /> | Maximum `186px` leviathan length and full scythe-wing span; towering vertical hooked hammer-crest with concave rear overhang, 6 serrated jaw triangles, and white carapace battle-scars. |
 
 ---
@@ -144,7 +144,7 @@ For portrait `view: breach` embeds (`480×600`), `width="280"` keeps the vertica
      - **Tertiary Language (`#3`)**: Tints the sensor crest tip highlights.
    - Set `canon: "true"` (or `--canon` on the CLI) for canonical deep-ocean colors:
      <p align="center">
-       <img src="docs/showcase/canon-bull/tulkun.gif?v=9" width="420" alt="Canon Tulkun Palette" />
+       <img src="docs/showcase/canon-bull/tulkun.gif?v=11" width="420" alt="Canon Tulkun Palette" />
      </p>
 
 2. **3D Cylindrical Normal Lighting and `4x4` Ordered Bayer Dithering (`src/render.rs`)**:
