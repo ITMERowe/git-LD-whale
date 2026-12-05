@@ -12,14 +12,37 @@ A pixel-art whale for your GitHub profile README. It swims laps of a square pond
 ## What it shows
 
 **The whale**
-- **Size and shape** grow with your contributions through five stages. With the default `annual` window they reset on January 1st.
+
+Seen from above, it has a pointed snout, a pair of round paddle fins with four fingers each, two small dorsal fins on its shoulders, and a forked tail of four ribbons.
+
+- **Size** grows with your contributions through five stages, which also set its level in the battle menu. With the default `annual` window it starts over on January 1st.
+
+  | Stage | Contributions |
+  | --- | --- |
+  | 1 | 0 to 149 |
+  | 2 | 150 to 499 |
+  | 3 | 500 to 1,199 |
+  | 4 | 1,200 to 2,499 |
+  | 5 | 2,500 and up |
+
 - **Colors** come from your top 5 languages, in GitHub's own language colors:
   1. the body
-  2. the Tron-style lines on the body and fins
-  3. the pale parts: paddle fingers, dorsal fins, snout rim
+  2. the Tron-style lines: one down the middle of the back, one traced just inside the outline, borders around the pale parts, lines between the paddle fingers, and a disc on each paddle fin (a ring, a center dot and a line down the stalk). Each line has a dark edge so it stands out from the body.
+  3. the pale parts: the paddle fingers, the dorsal fins and the rim of the snout
   4. the patches behind the eyes, and the color the two inner tail ribbons fade into
   5. the saddle patch behind the dorsal fins, and the color the two outer tail ribbons fade into
-- **How it swims** follows your streak: it rests with no streak, feeds at the surface on its first day back, cruises a lap during a short streak, and darts two fast laps once the streak reaches a week.
+
+  With fewer than 5 languages, the missing colors fall back to the whale's default palette.
+
+- **How it swims** follows your current streak, over a 9-second loop:
+
+  | Streak | Swim |
+  | --- | --- |
+  | None, and no contributions this month | Rests deep, tinted blue, barely drifting |
+  | None | Hovers a little deeper, drifting slowly |
+  | 1 day | Feeds at the surface, with ripples spreading from its head |
+  | 2 to 6 days | Cruises one lap of the pond, in strokes and glides |
+  | 7 days or more | Darts two fast laps |
 
 **The battle menu**
 | On screen | Meaning |
