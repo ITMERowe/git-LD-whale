@@ -2635,9 +2635,10 @@ struct TopScene {
     wings: Vec<TopWing>,
 }
 
-/// The tail, shaped like a fork: a crossbar at the tail tip with four parallel ribbon tines
-/// trailing from it, rippling with a traveling wave that carries on from the body's own wave.
-/// Each part is a chain of nodes from root to tip; the crossbar comes first.
+/// The tail, shaped like a fork: four ribbon tines that grow out of the tail tip together, curve
+/// apart into parallel lines, and ripple with a traveling wave that carries on from the body's
+/// own wave. Their wide roots overlap into a webbed base. Each tine is a chain of nodes from root
+/// to tip.
 fn top_ribbons(g: &TopScene, frame_index: u32) -> Vec<Vec<SpineNode>> {
     const NODES: usize = 28;
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
@@ -2650,13 +2651,8 @@ fn top_ribbons(g: &TopScene, frame_index: u32) -> Vec<Vec<SpineNode>> {
     let body_len = (g.spine[0].x - tip.x).abs().max(1.0);
     let half_span = g.mr * 0.95;
     let tine_r = g.mr * 0.2;
-    // The crossbar sits a little behind the tip so the body runs into its middle.
-    let (cx, cy) = (tip.x + bx * tine_r, tip.y + by * tine_r);
-    let bar = vec![
-        pt_node(cx - nx * half_span, cy - ny * half_span, tine_r, 0.0),
-        pt_node(cx + nx * half_span, cy + ny * half_span, tine_r, 1.0),
-    ];
-    let mut parts = vec![bar];
+    let (cx, cy) = (tip.x, tip.y);
+    let mut parts = Vec::with_capacity(4);
     for k in 0..4 {
         let offset = half_span * (k as f64 / 1.5 - 1.0);
         let len = body_len * 0.55;
@@ -2665,11 +2661,14 @@ fn top_ribbons(g: &TopScene, frame_index: u32) -> Vec<Vec<SpineNode>> {
                 .map(|i| {
                     let t = i as f64 / NODES as f64;
                     let wave = (4.4 + t * 4.0 - phase).sin() * g.mr * 0.35 * t;
-                    let lat = offset + wave;
+                    // Roots start bunched at the tip and ease out to full spacing by a third of
+                    // the way along.
+                    let spread = 0.2 + 0.8 * smooth_band(0.0, 0.33, t);
+                    let lat = offset * spread + wave;
                     pt_node(
                         cx + bx * len * t + nx * lat,
                         cy + by * len * t + ny * lat,
-                        tine_r * (1.0 - 0.45 * t) + 0.5,
+                        tine_r * (1.0 - 0.45 * t + 0.6 * (1.0 - smooth_band(0.0, 0.25, t))) + 0.5,
                         t,
                     )
                 })
