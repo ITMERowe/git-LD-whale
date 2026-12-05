@@ -14,6 +14,9 @@ inputs:
   name:
     description: Name shown in the battle menu. Defaults to the GitHub login.
     default: ''
+  canon:
+    description: Set to 'true' to color the whale with the fixed canon palette instead of your languages.
+    default: "false"
   output-dir:
     description: Folder, relative to the workspace, that receives tulkun.gif and languages.webp.
     default: tulkun
@@ -54,8 +57,12 @@ runs:
       env:
         WHALE_NAME: ${{ inputs.name }}
         WHALE_OUTPUT_DIR: ${{ inputs.output-dir }}
+        WHALE_CANON: ${{ inputs.canon }}
       run: |
         name_flag=()
+        if [ "$WHALE_CANON" = "true" ]; then
+          name_flag+=(--canon)
+        fi
         if [ -n "$WHALE_NAME" ]; then
           name_flag=(--name "$WHALE_NAME")
         fi

@@ -3,10 +3,10 @@
 A pixel-art whale for your GitHub profile README. It swims laps of a square pond under a game-style battle menu, and everything on screen comes from your GitHub activity. A second image, a languages card, can sit beside it.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ITMERowe/ITMERowe/output/tulkun/tulkun.gif" width="460" alt="The whale swimming under its battle menu" />
+  <img src="https://raw.githubusercontent.com/ITMERowe/git-LD-whale/output/tulkun/tulkun.gif" width="460" alt="The whale swimming under its battle menu" />
 </p>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ITMERowe/ITMERowe/output/tulkun/languages.webp" width="360" alt="The languages card" />
+  <img src="https://raw.githubusercontent.com/ITMERowe/git-LD-whale/output/tulkun/languages.webp" width="360" alt="The languages card" />
 </p>
 
 ## What it shows
@@ -32,7 +32,7 @@ Seen from above, it has a pointed snout, a pair of round paddle fins with four f
   4. the patches behind the eyes, and the color the two inner tail ribbons fade into
   5. the saddle patch behind the dorsal fins, and the color the two outer tail ribbons fade into
 
-  With fewer than 5 languages, the missing colors fall back to the whale's default palette.
+  With fewer than 5 languages, the missing colors fall back to the canon palette: blue `#446abb`, red `#e5534b`, white `#f0f0f0`, yellow `#f2cc60` and teal `#2ab3a6`, in that order. The whale at the top of this page uses the canon palette.
 
 - **How it swims** follows your current streak, over a 9-second loop:
 
@@ -102,6 +102,7 @@ The `href="#"` link stops GitHub from opening the GIF when it is clicked.
 | Input | Default | What it does |
 | --- | --- | --- |
 | `name` | your login | Name in the battle menu |
+| `canon` | `false` | Set to `true` to use the canon palette instead of your languages |
 | `window` | `annual` | `annual` resets on January 1st; `rolling` uses the last 365 days |
 | `login` | the repository owner | Account to draw |
 | `read-token` | none | A token used only for reading, so private repos can count. The built-in token only sees public ones |

@@ -1,5 +1,5 @@
-//! Converts GitHub language hex colors into 4-shade pixel-art dither ramps for the Tulkun's
-//! carapace armor, ventral pleated belly, sensor crest core, and ivory war-stripes.
+//! The whale's five colors as 4-shade pixel-art dither ramps: from the account's top languages
+//! in GitHub's language colors, or the fixed canon palette.
 
 use crate::history::AccountSnapshot;
 
@@ -21,39 +21,11 @@ pub struct TulkunCoat {
     pub crest_tip: ShadeRamp,
 }
 
-pub const CANON_ARMOR: ShadeRamp = [
-    [22, 26, 32, 255],
-    [38, 44, 52, 255],
-    [62, 70, 80, 255],
-    [96, 106, 118, 255],
-];
-
-pub const CANON_BELLY: ShadeRamp = [
-    [20, 58, 86, 255],
-    [34, 88, 126, 255],
-    [58, 128, 168, 255],
-    [104, 174, 212, 255],
-];
-
 pub const CANON_CREAM: ShadeRamp = [
     [124, 132, 138, 255],
     [172, 180, 186, 255],
     [216, 222, 226, 255],
     [248, 250, 252, 255],
-];
-
-pub const CANON_CREST_RED: ShadeRamp = [
-    [68, 24, 28, 255],
-    [112, 38, 44, 255],
-    [158, 60, 66, 255],
-    [204, 96, 98, 255],
-];
-
-pub const CANON_CREST_TIP: ShadeRamp = [
-    [98, 112, 64, 255],
-    [142, 158, 88, 255],
-    [184, 198, 122, 255],
-    [220, 232, 164, 255],
 ];
 
 /// Parse a `#RRGGBB` string into `[r, g, b]`.
@@ -105,55 +77,6 @@ pub fn blend_ramps(a: ShadeRamp, b: ShadeRamp, weight_b: f64) -> ShadeRamp {
     out
 }
 
-impl TulkunCoat {
-    /// Derive a Tulkun coat from the account's top GitHub languages blended with canon Pandoran biology.
-    pub fn from_snapshot(snapshot: &AccountSnapshot) -> Self {
-        if snapshot.languages.is_empty() {
-            return Self {
-                armor: CANON_ARMOR,
-                belly: CANON_BELLY,
-                cream: CANON_CREAM,
-                crest_core: CANON_CREST_RED,
-                crest_tip: CANON_CREST_TIP,
-            };
-        }
-
-        let lang1_rgb = snapshot
-            .languages
-            .first()
-            .and_then(|l| parse_hex_color(&l.hex_color))
-            .unwrap_or([49, 120, 198]); // TypeScript Blue fallback
-
-        let lang2_rgb = snapshot
-            .languages
-            .get(1)
-            .and_then(|l| parse_hex_color(&l.hex_color))
-            .unwrap_or([222, 165, 132]); // Rust Amber fallback
-
-        let lang3_rgb = snapshot
-            .languages
-            .get(2)
-            .and_then(|l| parse_hex_color(&l.hex_color))
-            .unwrap_or(lang2_rgb);
-
-        // Primary language tints the ventral belly & calf skin; darkens into the dorsal carapace armor
-        let belly = blend_ramps(CANON_BELLY, build_ramp_from_rgb(lang1_rgb, 1.0), 0.65);
-        let armor = blend_ramps(CANON_ARMOR, build_ramp_from_rgb(lang1_rgb, 0.52), 0.45);
-        // Secondary language tints the sensor crest organ core
-        let crest_core = blend_ramps(CANON_CREST_RED, build_ramp_from_rgb(lang2_rgb, 0.90), 0.58);
-        // Tertiary language tints the crest tip
-        let crest_tip = blend_ramps(CANON_CREST_TIP, build_ramp_from_rgb(lang3_rgb, 1.05), 0.55);
-
-        Self {
-            armor,
-            belly,
-            cream: CANON_CREAM,
-            crest_core,
-            crest_tip,
-        }
-    }
-}
-
 /// The top view's five colors, one per top language in GitHub's own language colors: the
 /// body, glowing lines between body and pale, the pale parts, and two orca-style patches.
 #[derive(Clone, Debug)]
@@ -166,8 +89,9 @@ pub struct TopCoat {
 }
 
 impl TopCoat {
-    /// Languages past the account's last fall back to `coat`'s colors.
-    pub fn new(snapshot: &AccountSnapshot, coat: &TulkunCoat) -> Self {
+    /// Languages past the account's last fall back to the canon colors.
+    pub fn new(snapshot: &AccountSnapshot) -> Self {
+        let canon = Self::canon();
         let lang = |i: usize, bias: f64, fallback: ShadeRamp| {
             snapshot
                 .languages
@@ -176,11 +100,26 @@ impl TopCoat {
                 .map_or(fallback, |c| build_ramp_from_rgb(c, bias))
         };
         Self {
-            base: lang(0, 1.15, coat.armor),
-            tron: lang(1, 1.3, coat.crest_tip),
-            pale: lang(2, 1.0, coat.cream),
-            orca_eye: lang(3, 1.0, coat.crest_core),
-            orca_saddle: lang(4, 1.0, coat.belly),
+            base: lang(0, 1.15, canon.base),
+            tron: lang(1, 1.3, canon.tron),
+            pale: lang(2, 1.0, canon.pale),
+            orca_eye: lang(3, 1.0, canon.orca_eye),
+            orca_saddle: lang(4, 1.0, canon.orca_saddle),
+        }
+    }
+
+    /// The fixed canon palette, the same for every account: blue body, red lines, white pale
+    /// parts, yellow eye patches and teal saddle.
+    pub fn canon() -> Self {
+        let ramp = |hex: &str, bias: f64| {
+            build_ramp_from_rgb(parse_hex_color(hex).expect("canon colors parse"), bias)
+        };
+        Self {
+            base: ramp("#446abb", 1.15),
+            tron: ramp("#e5534b", 1.3),
+            pale: ramp("#f0f0f0", 1.0),
+            orca_eye: ramp("#f2cc60", 1.0),
+            orca_saddle: ramp("#2ab3a6", 1.0),
         }
     }
 

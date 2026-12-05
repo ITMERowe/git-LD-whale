@@ -2,7 +2,7 @@
 //!
 //! Commands:
 //! - `git-ld-whale collect <login> [--window annual|rolling] [--output snapshot.json]`
-//! - `git-ld-whale render <snapshot.json> [--output-dir tulkun] [--name NAME]`
+//! - `git-ld-whale render <snapshot.json> [--output-dir tulkun] [--name NAME] [--canon]`
 
 use std::env;
 use std::fs;
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use git_ld_whale::battle::render_battle_overlays;
-use git_ld_whale::coat::TulkunCoat;
+use git_ld_whale::coat::TopCoat;
 use git_ld_whale::collect::collect_account_snapshot_with_window;
 use git_ld_whale::history::{AccountSnapshot, ContributionWindow};
 use git_ld_whale::hud::{render_hud, HUD_WIDTH};
@@ -65,11 +65,17 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             let snapshot_file = args.get(1).ok_or("missing <snapshot.json> for `render`")?;
             let mut output_dir = PathBuf::from("tulkun");
             let mut name: Option<String> = None;
+            let mut canon = false;
             let mut i = 2;
             while i < args.len() {
                 match args[i].as_str() {
                     "--output-dir" | "-o" => output_dir = PathBuf::from(flag_value(args, i)?),
                     "--name" => name = Some(flag_value(args, i)?.to_owned()),
+                    "--canon" => {
+                        canon = true;
+                        i += 1;
+                        continue;
+                    }
                     other => return Err(format!("unknown option `{other}`")),
                 }
                 i += 2;
@@ -78,7 +84,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                 fs::read_to_string(snapshot_file).map_err(|e| format!("{snapshot_file}: {e}"))?;
             let snapshot: AccountSnapshot =
                 serde_json::from_str(&raw).map_err(|e| format!("{snapshot_file}: {e}"))?;
-            render_to_directory(&snapshot, &output_dir, name.as_deref())
+            render_to_directory(&snapshot, &output_dir, name.as_deref(), canon)
         }
         _ => Err(usage_text()),
     }
@@ -99,10 +105,15 @@ fn render_to_directory(
     snapshot: &AccountSnapshot,
     output_dir: &Path,
     name: Option<&str>,
+    canon: bool,
 ) -> Result<(), String> {
-    let coat = TulkunCoat::from_snapshot(snapshot);
+    let top = if canon {
+        TopCoat::canon()
+    } else {
+        TopCoat::new(snapshot)
+    };
     let frames: Vec<TulkunFrame> = (0..TOP_LOOP_FRAME_COUNT)
-        .map(|f| render_frame(snapshot, &coat, f))
+        .map(|f| render_frame(snapshot, &top, f))
         .collect();
     let size = TOP_POND_PIXELS * EXPORT_SCALE;
     let name = name.map_or_else(|| snapshot.login.clone(), str::to_owned);
@@ -129,6 +140,6 @@ fn render_to_directory(
 fn usage_text() -> String {
     "Usage:\n  \
      git-ld-whale collect <login> [--window annual|rolling] [--output snapshot.json]\n  \
-     git-ld-whale render <snapshot.json> [--output-dir tulkun] [--name NAME]"
+     git-ld-whale render <snapshot.json> [--output-dir tulkun] [--name NAME] [--canon]"
         .to_owned()
 }

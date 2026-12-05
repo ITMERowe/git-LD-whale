@@ -4,7 +4,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use crate::coat::{blend_ramps, ShadeRamp, TopCoat, TulkunCoat};
+use crate::coat::{blend_ramps, ShadeRamp, TopCoat, CANON_CREAM};
 use crate::history::AccountSnapshot;
 use crate::swim::{select_behavior, swim_at, Course};
 
@@ -846,16 +846,12 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
 
 /// The top-view whale for one frame, swimming koi-style: bent along a clockwise lap of the pond,
 /// or hovering in place, as the day's behavior decides (see `crate::swim`).
-pub fn render_frame(
-    snapshot: &AccountSnapshot,
-    coat: &TulkunCoat,
-    frame_index: u32,
-) -> TulkunFrame {
+pub fn render_frame(snapshot: &AccountSnapshot, top: &TopCoat, frame_index: u32) -> TulkunFrame {
     let (w, h) = (TOP_POND_PIXELS, TOP_POND_PIXELS);
     let frame = frame_index % TOP_LOOP_FRAME_COUNT;
     let swim = swim_at(select_behavior(snapshot), frame, TOP_LOOP_FRAME_COUNT);
     let (sw, sh) = TOP_SPRITE_SIZE;
-    let sprite = render_top_sprite(snapshot, coat, frame * swim.wave_speed, sw, sh);
+    let sprite = render_top_sprite(snapshot, top, frame * swim.wave_speed, sw, sh);
     // The sprite's whale faces right, centered where render_top_sprite fits it.
     let (scx, scy) = (f64::from(sw) * 0.5, 10.0 + (f64::from(sh) - 34.0) * 0.5);
     let center = f64::from(TOP_POND_PIXELS) * 0.5;
@@ -927,7 +923,7 @@ pub fn render_frame(
                 continue;
             }
             let radius = 3.0 + ring_phase * 18.0;
-            let color = coat.cream[3 - (ring_phase * 3.5) as usize];
+            let color = CANON_CREAM[3 - (ring_phase * 3.5) as usize];
             for py in 0..TOP_POND_PIXELS {
                 for px in 0..w {
                     let d = (f64::from(px) + 0.5 - hx).hypot(f64::from(py) + 0.5 - hy);
@@ -950,7 +946,7 @@ pub fn render_frame(
 /// The top-view whale facing right on a `w` by `h` canvas, fit inside it.
 fn render_top_sprite(
     snapshot: &AccountSnapshot,
-    coat: &TulkunCoat,
+    top: &TopCoat,
     frame_index: u32,
     w: u32,
     h: u32,
@@ -959,7 +955,6 @@ fn render_top_sprite(
         .total_contributions
         .max(snapshot.monthly_contributions);
     let bio = TulkunBiology::from_commits(effective_commits);
-    let top = TopCoat::new(snapshot, coat);
     let coat = &top.as_coat();
 
     let mut min_x = f64::INFINITY;
@@ -1259,7 +1254,7 @@ fn render_top_sprite(
     for fin in shark_fins(&g, frame_index) {
         paint_shark_fin(&mut rgba_pixels, w, h, &fin, &coat.cream);
     }
-    paint_tron_lines(&mut rgba_pixels, w, h, &top);
+    paint_tron_lines(&mut rgba_pixels, w, h, top);
     paint_fork_tail(
         &mut rgba_pixels,
         w,
@@ -1269,7 +1264,7 @@ fn render_top_sprite(
         &top.orca_eye,
         &top.orca_saddle,
     );
-    edge_tron_lines(&mut rgba_pixels, w, h, &top);
+    edge_tron_lines(&mut rgba_pixels, w, h, top);
     apply_pixel_outline(&mut rgba_pixels, w, h);
 
     TulkunFrame {

@@ -1,0 +1,22 @@
+name: Showcase whale
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["src/**", "action.yml", "assets/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  whale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          name: LD Whale
+          canon: "true"

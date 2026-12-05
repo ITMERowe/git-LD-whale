@@ -1,6 +1,6 @@
 use chrono::NaiveDate;
 use git_ld_whale::battle::render_battle_overlays;
-use git_ld_whale::coat::{parse_hex_color, TulkunCoat};
+use git_ld_whale::coat::{parse_hex_color, TopCoat};
 use git_ld_whale::history::{
     summarize_calendar_window, AccountSnapshot, ContributionDay, ContributionWindow, LanguageShare,
 };
@@ -79,7 +79,7 @@ fn bigger_accounts_grow_bigger_whales() {
 fn frames_are_deterministic_and_the_whale_stays_in_the_pond() {
     for commits in [50, 659, 2800] {
         let snap = demo_snapshot(commits);
-        let coat = TulkunCoat::from_snapshot(&snap);
+        let coat = TopCoat::new(&snap);
         assert_eq!(
             render_frame(&snap, &coat, 30),
             render_frame(&snap, &coat, 30)
@@ -106,7 +106,7 @@ fn frames_are_deterministic_and_the_whale_stays_in_the_pond() {
 #[test]
 fn outputs_encode() {
     let snap = demo_snapshot(659);
-    let coat = TulkunCoat::from_snapshot(&snap);
+    let coat = TopCoat::new(&snap);
     let frames = [render_frame(&snap, &coat, 0), render_frame(&snap, &coat, 1)];
     let size = TOP_POND_PIXELS * 2;
     let overlays = render_battle_overlays(&snap, "Test", size, size);
@@ -114,4 +114,14 @@ fn outputs_encode() {
     assert!(gif.starts_with(b"GIF89a"));
     let card = encode_hud_webp(&render_hud(&snap, HUD_WIDTH)).expect("encode_hud_webp succeeds");
     assert!(card.len() >= 12 && &card[0..4] == b"RIFF" && &card[8..12] == b"WEBP");
+}
+
+#[test]
+fn canon_colors_ignore_languages_and_fill_missing_ones() {
+    let snap = demo_snapshot(659);
+    let canon = TopCoat::canon();
+    let from_two = TopCoat::new(&snap);
+    assert_ne!(from_two.base, canon.base);
+    assert_eq!(from_two.pale, canon.pale);
+    assert_eq!(from_two.orca_saddle, canon.orca_saddle);
 }
