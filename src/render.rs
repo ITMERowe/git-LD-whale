@@ -21,11 +21,11 @@ pub const FRAMES_PER_SECOND: u32 = 25;
 /// Total frames in one seamless deep-ocean swimming loop (75 frames = 3.0 seconds at 25 FPS).
 pub const LOOP_FRAME_COUNT: u32 = 75;
 /// Native square pond for `CameraView::Top`, plus the 20 rows the stats strip trims off.
-pub const TOP_POND_PIXELS: u32 = 280;
+pub const TOP_POND_PIXELS: u32 = 300;
 /// The top view's loop: three of the 75-frame body waves, nine seconds, room for a koi lap.
 pub const TOP_LOOP_FRAME_COUNT: u32 = LOOP_FRAME_COUNT * 3;
 /// Lap radius of the top-view pond, in native pixels.
-const TOP_LAP_RADIUS: f64 = 82.0;
+const TOP_LAP_RADIUS: f64 = 72.0;
 /// Canvas the top-view whale is drawn on before it is bent onto its lap; the fit leaves the
 /// whale at most 150px long.
 const TOP_SPRITE_SIZE: (u32, u32) = (178, 180);
@@ -56,7 +56,7 @@ impl CameraView {
     pub fn dimensions(&self) -> (u32, u32) {
         match self {
             CameraView::Breach => (BREACH_WIDTH_PIXELS, BREACH_HEIGHT_PIXELS),
-            CameraView::Top => (TOP_POND_PIXELS, TOP_POND_PIXELS + 20),
+            CameraView::Top => (TOP_POND_PIXELS, TOP_POND_PIXELS),
             CameraView::Side | CameraView::Dive => (FRAME_WIDTH_PIXELS, FRAME_HEIGHT_PIXELS),
         }
     }
