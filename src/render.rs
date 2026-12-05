@@ -2635,39 +2635,48 @@ struct TopScene {
     wings: Vec<TopWing>,
 }
 
-/// The tail: four long ribbon fins fanning out from the tail tip, rippling with a traveling wave
-/// that carries on from the body's own wave. Each is a chain of nodes from root to tip.
+/// The tail, shaped like a fork: a crossbar at the tail tip with four parallel ribbon tines
+/// trailing from it, rippling with a traveling wave that carries on from the body's own wave.
+/// Each part is a chain of nodes from root to tip; the crossbar comes first.
 fn top_ribbons(g: &TopScene, frame_index: u32) -> Vec<Vec<SpineNode>> {
     const NODES: usize = 28;
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let last = g.spine.len() - 1;
-    let root = g.spine[last - 1];
-    let (bx, by) = (
-        g.spine[last].x - g.spine[last - 6].x,
-        g.spine[last].y - g.spine[last - 6].y,
-    );
+    let tip = g.spine[last];
+    let (bx, by) = (tip.x - g.spine[last - 6].x, tip.y - g.spine[last - 6].y);
     let bl = bx.hypot(by).max(1.0);
     let (bx, by) = (bx / bl, by / bl);
-    let body_len = (g.spine[0].x - g.spine[last].x).abs().max(1.0);
-    [(-0.62_f64, 0.82), (-0.2, 1.0), (0.2, 1.0), (0.62, 0.82)]
-        .iter()
-        .enumerate()
-        .map(|(k, &(spread, length_share))| {
-            let (sin, cos) = spread.sin_cos();
-            let (dx, dy) = (bx * cos - by * sin, bx * sin + by * cos);
-            let (nx, ny) = (-dy, dx);
-            let len = body_len * 0.6 * length_share;
+    let (nx, ny) = (-by, bx);
+    let body_len = (g.spine[0].x - tip.x).abs().max(1.0);
+    let half_span = g.mr * 0.95;
+    let tine_r = g.mr * 0.2;
+    // The crossbar sits a little behind the tip so the body runs into its middle.
+    let (cx, cy) = (tip.x + bx * tine_r, tip.y + by * tine_r);
+    let bar = vec![
+        pt_node(cx - nx * half_span, cy - ny * half_span, tine_r, 0.0),
+        pt_node(cx + nx * half_span, cy + ny * half_span, tine_r, 1.0),
+    ];
+    let mut parts = vec![bar];
+    for k in 0..4 {
+        let offset = half_span * (k as f64 / 1.5 - 1.0);
+        let len = body_len * 0.55;
+        parts.push(
             (0..=NODES)
                 .map(|i| {
                     let t = i as f64 / NODES as f64;
-                    let wave = (4.4 + t * 4.5 - phase + k as f64 * 0.7).sin() * g.mr * 0.5 * t;
-                    let x = root.x + dx * len * t + nx * wave;
-                    let y = root.y + dy * len * t + ny * wave;
-                    pt_node(x, y, g.mr * 0.3 * (1.0 - 0.8 * t) + 0.6, t)
+                    let wave = (4.4 + t * 4.0 - phase).sin() * g.mr * 0.35 * t;
+                    let lat = offset + wave;
+                    pt_node(
+                        cx + bx * len * t + nx * lat,
+                        cy + by * len * t + ny * lat,
+                        tine_r * (1.0 - 0.45 * t) + 0.5,
+                        t,
+                    )
                 })
-                .collect()
-        })
-        .collect()
+                .collect(),
+        );
+    }
+    parts
 }
 
 /// Paint ribbon fins only where nothing is drawn yet, so they sit behind the body:
