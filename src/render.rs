@@ -2735,11 +2735,6 @@ impl ForkTail {
         (a, l - self.wave(a))
     }
 
-    fn contains(&self, x: f64, y: f64) -> bool {
-        let (a, l) = self.local(x, y);
-        self.contains_local(a, l)
-    }
-
     /// Points around the tail's outer edge, for fitting it on the canvas.
     fn outline_points(&self) -> Vec<(f64, f64)> {
         let span = self.mr * 1.25 + self.mr * 0.3;
