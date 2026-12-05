@@ -177,10 +177,18 @@ fn card(cv: &mut Canvas, (x0, y0, x1, y1): (f32, f32, f32, f32), s: f32, corners
 
 /// A small dark tag with bright text, like a stat label.
 fn tag(cv: &mut Canvas, font: &Font, size: f32, x: f32, baseline: f32, text: &str) -> f32 {
-    let pad = size * 0.4;
+    // The glyphs fill the full em above the baseline, so the pill pads around all of it.
+    let pad = (size * 0.375).round();
     let w = text_width(font, size, text) + pad * 2.0;
-    let (y0, y1) = (baseline - size * 0.95, baseline + size * 0.3);
-    panel(cv, (x, y0, x + w, y1), size * 0.35, 0.0, Some(FRAME), FRAME);
+    let (y0, y1) = (baseline - size - pad, baseline + pad);
+    panel(
+        cv,
+        (x, y0, x + w, y1),
+        (y1 - y0) / 2.0,
+        0.0,
+        Some(FRAME),
+        FRAME,
+    );
     draw_text(cv, font, size, x + pad, baseline, text, LABEL_TEXT);
     w
 }
@@ -274,21 +282,21 @@ fn draw_overlay(
     // Status panel: name and level, HP as days with contributions, EXP toward the next stage.
     card(
         &mut cv,
-        at(282.0, 360.0, 588.0, 470.0),
+        at(328.0, 376.0, 588.0, 470.0),
         s,
-        [22.0, 0.0, 22.0, 0.0],
+        [19.0, 0.0, 19.0, 0.0],
     );
-    let name = fit(font, BIG * s, &name.to_uppercase(), 190.0 * s);
-    draw_text(&mut cv, font, BIG * s, 300.0 * s, 394.0 * s, &name, INK);
+    let name = fit(font, BIG * s, &name.to_uppercase(), 160.0 * s);
+    draw_text(&mut cv, font, BIG * s, 346.0 * s, 406.0 * s, &name, INK);
     let level = stage.to_string();
     let lv_w = text_width(font, BIG * s, &level);
-    right(&mut cv, font, BIG * s, 570.0 * s, 394.0 * s, &level, INK);
+    right(&mut cv, font, BIG * s, 570.0 * s, 406.0 * s, &level, INK);
     right(
         &mut cv,
         font,
         SMALL * s,
         568.0 * s - lv_w,
-        394.0 * s,
+        406.0 * s,
         "LV",
         INK_SOFT,
     );
@@ -305,18 +313,18 @@ fn draw_overlay(
     capsule(
         &mut cv,
         font,
-        at(340.0, 406.0, 570.0, 422.0),
+        at(375.0, 414.0, 570.0, 428.0),
         "HP",
         hp,
         hp_color,
         s,
     );
     let days = format!("{}/{}", snapshot.active_days, snapshot.window_days);
-    right(&mut cv, font, BIG * s, 570.0 * s, 444.0 * s, &days, INK);
+    right(&mut cv, font, BIG * s, 570.0 * s, 450.0 * s, &days, INK);
     capsule(
         &mut cv,
         font,
-        at(290.0, 462.0, 580.0, 476.0),
+        at(336.0, 462.0, 580.0, 476.0),
         "EXP",
         exp,
         EXP,
