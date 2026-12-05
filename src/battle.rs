@@ -8,7 +8,13 @@ use fontdue::{Font, FontSettings};
 
 use crate::coat::parse_hex_color;
 use crate::history::AccountSnapshot;
-use crate::hud::{draw_text, text_width, Canvas, FONT_BYTES};
+use crate::hud::{text_width, Canvas};
+
+/// Press Start 2P (SIL Open Font License, see `assets/PressStart2P-OFL.txt`), an 8-bit font drawn
+/// at multiples of 8 pixels so every glyph pixel lands on whole pixels.
+static PIXEL_FONT: &[u8] = include_bytes!("../assets/PressStart2P.ttf");
+const BIG: f32 = 16.0;
+const SMALL: f32 = 8.0;
 
 /// Panels: a light card with a dark frame, a colored inner rim and a hard drop shadow.
 const CARD: [u8; 3] = [244, 240, 228];
@@ -17,7 +23,6 @@ const RIM: [u8; 3] = [158, 124, 255];
 const SHADOW: [u8; 3] = [8, 10, 14];
 const INK: [u8; 3] = [40, 44, 52];
 const INK_SOFT: [u8; 3] = [112, 116, 128];
-const BAR_FRAME: [u8; 3] = [36, 41, 51];
 const BAR_TRACK: [u8; 3] = [196, 190, 176];
 const HP_HIGH: [u8; 3] = [56, 190, 86];
 const HP_MID: [u8; 3] = [232, 176, 32];
@@ -35,7 +40,7 @@ pub fn render_battle_overlays(
     w: u32,
     h: u32,
 ) -> Vec<Vec<[u8; 4]>> {
-    let font = Font::from_bytes(FONT_BYTES, FontSettings::default()).expect("bundled font parses");
+    let font = Font::from_bytes(PIXEL_FONT, FontSettings::default()).expect("bundled font parses");
     let positions = snapshot.top_repos.len().clamp(1, 4);
     (0..positions)
         .map(|selected| draw_overlay(&font, snapshot, name, selected, w, h))
@@ -86,19 +91,43 @@ fn panel(
     }
 }
 
-/// A framed bar filled to `share`, its top row lighter for a bit of shine.
-fn bar(cv: &mut Canvas, (x0, y0, x1, y1): (f32, f32, f32, f32), share: f32, color: [u8; 3]) {
-    let (x0, y0, x1, y1) = (x0 as i32, y0 as i32, x1 as i32, y1 as i32);
-    let split = x0 + 2 + ((x1 - x0 - 4) as f32 * share.clamp(0.0, 1.0)).round() as i32;
+/// A capsule bar: a dark rounded frame with `label` on its left cap and a thin track filled to
+/// `share`, the fill's top row lighter for shine.
+#[allow(clippy::too_many_arguments)]
+fn capsule(
+    cv: &mut Canvas,
+    font: &Font,
+    (x0, y0, x1, y1): (f32, f32, f32, f32),
+    label: &str,
+    share: f32,
+    color: [u8; 3],
+    s: f32,
+) {
+    let h = y1 - y0;
+    panel(cv, (x0, y0, x1, y1), h / 2.0, 0.0, Some(FRAME), FRAME);
+    let label_w = text_width(font, SMALL * s, label);
+    draw_text(
+        cv,
+        font,
+        SMALL * s,
+        x0 + h / 2.0,
+        y1 - (h - SMALL * s) / 2.0,
+        label,
+        LABEL_TEXT,
+    );
+    let inset = 3.0 * s;
+    let (tx0, tx1) = (
+        (x0 + h / 2.0 + label_w + 3.0 * s) as i32,
+        (x1 - h / 2.0) as i32,
+    );
+    let (ty0, ty1) = ((y0 + inset) as i32, (y1 - inset) as i32);
+    let split = tx0 + ((tx1 - tx0) as f32 * share.clamp(0.0, 1.0)).round() as i32;
     let shine = color.map(|c| c + (255 - c) / 2);
-    for y in y0..y1 {
-        for x in x0..x1 {
-            let edge = y < y0 + 2 || y >= y1 - 2 || x < x0 + 2 || x >= x1 - 2;
-            let c = if edge {
-                BAR_FRAME
-            } else if x >= split {
+    for y in ty0..ty1 {
+        for x in tx0..tx1 {
+            let c = if x >= split {
                 BAR_TRACK
-            } else if y < y0 + 4 {
+            } else if y < ty0 + (2.0 * s) as i32 {
                 shine
             } else {
                 color
@@ -169,6 +198,31 @@ fn fit(font: &Font, size: f32, text: &str, max_width: f32) -> String {
     String::new()
 }
 
+/// Draw `text` with no smoothing: each glyph pixel is on or off.
+fn draw_text(
+    cv: &mut Canvas,
+    font: &Font,
+    size: f32,
+    x: f32,
+    baseline: f32,
+    text: &str,
+    color: [u8; 3],
+) {
+    let mut pen = x.round();
+    for ch in text.chars() {
+        let (m, bitmap) = font.rasterize(ch, size);
+        let left = pen as i32 + m.xmin;
+        let top = baseline.round() as i32 - m.ymin - m.height as i32;
+        for (i, &cov) in bitmap.iter().enumerate() {
+            if cov >= 128 {
+                let (gx, gy) = ((i % m.width.max(1)) as i32, (i / m.width.max(1)) as i32);
+                cv.blend(left + gx, top + gy, color, 1.0);
+            }
+        }
+        pen += m.advance_width.round();
+    }
+}
+
 fn right(cv: &mut Canvas, font: &Font, size: f32, x: f32, y: f32, text: &str, color: [u8; 3]) {
     draw_text(
         cv,
@@ -204,24 +258,17 @@ fn draw_overlay(
 
     // Status panel: name and level, HP as days with contributions, EXP toward the next stage.
     card(&mut cv, at(282.0, 360.0, 588.0, 470.0), s);
-    let name = fit(font, 19.0 * s, &name.to_uppercase(), 190.0 * s);
-    draw_text(&mut cv, font, 19.0 * s, 300.0 * s, 392.0 * s, &name, INK);
-    let lv_w = text_width(font, 19.0 * s, &stage.to_string());
-    draw_text(
-        &mut cv,
-        font,
-        19.0 * s,
-        568.0 * s - lv_w,
-        392.0 * s,
-        &stage.to_string(),
-        INK,
-    );
+    let name = fit(font, BIG * s, &name.to_uppercase(), 190.0 * s);
+    draw_text(&mut cv, font, BIG * s, 300.0 * s, 394.0 * s, &name, INK);
+    let level = stage.to_string();
+    let lv_w = text_width(font, BIG * s, &level);
+    right(&mut cv, font, BIG * s, 570.0 * s, 394.0 * s, &level, INK);
     right(
         &mut cv,
         font,
-        12.0 * s,
-        566.0 * s - lv_w,
-        392.0 * s,
+        SMALL * s,
+        568.0 * s - lv_w,
+        394.0 * s,
         "LV",
         INK_SOFT,
     );
@@ -233,21 +280,26 @@ fn draw_overlay(
     } else {
         HP_LOW
     };
-    let tag_w = tag(&mut cv, font, 12.0 * s, 300.0 * s, 418.0 * s, "HP");
-    bar(
+    // Both bars are half the card wide, right-aligned, numbers under the HP bar.
+    capsule(
         &mut cv,
-        ((300.0 + 6.0) * s + tag_w, 405.0 * s, 570.0 * s, 421.0 * s),
+        font,
+        at(424.0, 406.0, 570.0, 422.0),
+        "HP",
         hp,
         hp_color,
+        s,
     );
     let days = format!("{}/{}", snapshot.active_days, snapshot.window_days);
-    right(&mut cv, font, 16.0 * s, 570.0 * s, 442.0 * s, &days, INK);
-    let tag_w = tag(&mut cv, font, 10.0 * s, 300.0 * s, 456.0 * s, "EXP");
-    bar(
+    right(&mut cv, font, BIG * s, 570.0 * s, 444.0 * s, &days, INK);
+    capsule(
         &mut cv,
-        ((300.0 + 6.0) * s + tag_w, 447.0 * s, 570.0 * s, 457.0 * s),
+        font,
+        at(424.0, 448.0, 570.0, 460.0),
+        "EXP",
         exp,
         EXP,
+        s,
     );
 
     // Move panel: the repos, two by two, with the cursor on the selected one.
@@ -255,22 +307,22 @@ fn draw_overlay(
     for i in 0..4 {
         let (x, y) = (
             (42.0 + 200.0 * (i % 2) as f32) * s,
-            (524.0 + 40.0 * (i / 2) as f32) * s,
+            (528.0 + 40.0 * (i / 2) as f32) * s,
         );
         let label = snapshot.top_repos.get(i).map_or("-".to_owned(), |r| {
-            fit(font, 18.0 * s, &r.name.to_uppercase(), 168.0 * s)
+            fit(font, BIG * s, &r.name.to_uppercase(), 170.0 * s)
         });
-        draw_text(&mut cv, font, 18.0 * s, x, y, &label, INK);
+        draw_text(&mut cv, font, BIG * s, x, y, &label, INK);
         if i == selected {
-            cursor(&mut cv, x - 8.0 * s, y - 6.5 * s, 7.0 * s);
+            cursor(&mut cv, x - 8.0 * s, y - 8.0 * s, 7.0 * s);
         }
     }
 
-    // Repo count and the selected repo's language.
+    // Repo count (public out of all) and the selected repo's language.
     card(&mut cv, at(444.0, 482.0, 588.0, 588.0), s);
-    tag(&mut cv, font, 12.0 * s, 462.0 * s, 522.0 * s, "REPOS");
+    tag(&mut cv, font, SMALL * s, 462.0 * s, 512.0 * s, "REPOS");
     let repos = format!("{}/{}", snapshot.public_repos, snapshot.total_repos);
-    right(&mut cv, font, 18.0 * s, 570.0 * s, 522.0 * s, &repos, INK);
+    right(&mut cv, font, BIG * s, 570.0 * s, 544.0 * s, &repos, INK);
     let (lang, color) = snapshot
         .top_repos
         .get(selected)
@@ -281,17 +333,17 @@ fn draw_overlay(
                 parse_hex_color(&r.hex_color).unwrap_or(INK),
             )
         });
-    let chip = 12.0 * s;
+    let chip = 10.0 * s;
     panel(
         &mut cv,
-        (462.0 * s, 552.0 * s, 462.0 * s + chip, 552.0 * s + chip),
-        2.0 * s,
+        (462.0 * s, 562.0 * s, 462.0 * s + chip, 562.0 * s + chip),
+        1.0 * s,
         2.0 * s,
         Some(color),
         FRAME,
     );
-    let lang = fit(font, 15.0 * s, &lang, 96.0 * s);
-    draw_text(&mut cv, font, 15.0 * s, 480.0 * s, 564.0 * s, &lang, INK);
+    let lang = fit(font, SMALL * s, &lang, 96.0 * s);
+    draw_text(&mut cv, font, SMALL * s, 478.0 * s, 571.0 * s, &lang, INK);
 
     cv.px
 }
