@@ -176,7 +176,7 @@ impl TopCoat {
                 .map_or(fallback, |c| build_ramp_from_rgb(c, bias))
         };
         Self {
-            base: lang(0, 0.9, coat.armor),
+            base: lang(0, 1.15, coat.armor),
             tron: lang(1, 1.3, coat.crest_tip),
             pale: lang(2, 1.0, coat.cream),
             orca_eye: lang(3, 1.0, coat.crest_core),

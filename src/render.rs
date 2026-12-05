@@ -3431,6 +3431,7 @@ fn render_top_sprite(
         &top.orca_eye,
         &top.orca_saddle,
     );
+    edge_tron_lines(&mut rgba_pixels, w, h, &top);
     apply_pixel_outline(&mut rgba_pixels, w, h);
 
     TulkunFrame {
@@ -3444,6 +3445,24 @@ fn render_top_sprite(
 /// `u` runs head to tail and `lat_frac` across the body; `radius` turns it into pixels.
 fn tron_circuit(u: f64, lat_frac: f64, radius: f64) -> bool {
     (0.14..0.5).contains(&u) && lat_frac.abs() * radius < 0.55
+}
+
+/// Darken base pixels beside a Tron line to the base's deepest shade, so the line stands out.
+fn edge_tron_lines(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32, top: &TopCoat) {
+    let src = rgba_pixels.to_vec();
+    let line = top.tron[3];
+    for py in 1..h - 1 {
+        for px in 1..w - 1 {
+            let idx = (py * w + px) as usize;
+            if top.base.contains(&src[idx])
+                && [idx - 1, idx + 1, idx - w as usize, idx + w as usize]
+                    .iter()
+                    .any(|&n| src[n] == line)
+            {
+                rgba_pixels[idx] = top.base[0];
+            }
+        }
+    }
 }
 
 /// Glowing lines wherever the body meets a pale part: every other painted pixel touching one.
