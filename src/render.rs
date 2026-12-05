@@ -2625,6 +2625,83 @@ struct TopScene {
     tail_blades: Vec<CurvedBlade>,
 }
 
+/// Four long ribbon fins streaming from the tail stock in a fan, rippling with a traveling wave
+/// that carries on from the body's own wave. Each is a chain of nodes from root to tip.
+fn top_ribbons(g: &TopScene, frame_index: u32) -> Vec<Vec<SpineNode>> {
+    const NODES: usize = 28;
+    let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
+    let last = g.spine.len() - 1;
+    let root = g.spine[last - 4];
+    let (bx, by) = (
+        g.spine[last].x - g.spine[last - 6].x,
+        g.spine[last].y - g.spine[last - 6].y,
+    );
+    let bl = bx.hypot(by).max(1.0);
+    let (bx, by) = (bx / bl, by / bl);
+    let body_len = (g.spine[0].x - g.spine[last].x).abs().max(1.0);
+    [(-0.5, 0.85), (-0.17, 1.0), (0.17, 1.0), (0.5, 0.85)]
+        .iter()
+        .enumerate()
+        .map(|(k, &(spread, length_share))| {
+            let (sin, cos) = (spread * 0.55_f64).sin_cos();
+            let (dx, dy) = (bx * cos - by * sin, bx * sin + by * cos);
+            let (nx, ny) = (-dy, dx);
+            let len = body_len * 0.62 * length_share;
+            (0..=NODES)
+                .map(|i| {
+                    let t = i as f64 / NODES as f64;
+                    let wave = (4.4 + t * 4.5 - phase + k as f64 * 0.7).sin() * g.mr * 0.55 * t;
+                    let x = root.x + nx * spread * g.mr * 0.7 + dx * len * t + nx * wave;
+                    let y = root.y + ny * spread * g.mr * 0.7 + dy * len * t + ny * wave;
+                    pt_node(x, y, g.mr * 0.17 * (1.0 - 0.55 * t) + 0.7, t)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Paint ribbon fins only where nothing is drawn yet, so they sit behind the body and flukes:
+/// darker edges, a pale center stripe.
+fn paint_top_ribbons(
+    rgba_pixels: &mut [[u8; 4]],
+    w: u32,
+    h: u32,
+    ribbons: &[Vec<SpineNode>],
+    coat: &TulkunCoat,
+) {
+    for ribbon in ribbons {
+        for seg in ribbon.windows(2) {
+            let (a, b) = (seg[0], seg[1]);
+            let r_max = a.r.max(b.r);
+            let x0 = (a.x.min(b.x) - r_max).floor().max(1.0) as u32;
+            let x1 = (a.x.max(b.x) + r_max).ceil().min(f64::from(w) - 2.0) as u32;
+            let y0 = (a.y.min(b.y) - r_max).floor().max(1.0) as u32;
+            let y1 = (a.y.max(b.y) + r_max).ceil().min(f64::from(h) - 2.0) as u32;
+            let (vx, vy) = (b.x - a.x, b.y - a.y);
+            let vv = (vx * vx + vy * vy).max(1e-9);
+            for py in y0..=y1 {
+                for px in x0..=x1 {
+                    let idx = (py * w + px) as usize;
+                    if rgba_pixels[idx][3] != 0 {
+                        continue;
+                    }
+                    let (sx, sy) = (f64::from(px) + 0.5, f64::from(py) + 0.5);
+                    let t = (((sx - a.x) * vx + (sy - a.y) * vy) / vv).clamp(0.0, 1.0);
+                    let r = a.r + (b.r - a.r) * t;
+                    let d = (sx - a.x - vx * t).hypot(sy - a.y - vy * t) / r;
+                    if d <= 1.0 {
+                        rgba_pixels[idx] = if d < 0.32 {
+                            choose_shade(&coat.cream, 0.7 - 0.3 * (a.u + t / 28.0), px, py)
+                        } else {
+                            choose_shade(&coat.belly, 0.55 - 0.3 * d, px, py)
+                        };
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let bl = bio.body_len * sc;
@@ -2963,6 +3040,11 @@ fn render_top_sprite(
                 expand(p.x, p.y, p.r);
             }
         }
+        for ribbon in top_ribbons(&g0, f_idx) {
+            for p in &ribbon {
+                expand(p.x, p.y, p.r);
+            }
+        }
     }
 
     let fit_scale = ((f64::from(w) - 28.0) / (max_x - min_x).max(1.0))
@@ -3267,6 +3349,7 @@ fn render_top_sprite(
         }
     }
 
+    paint_top_ribbons(&mut rgba_pixels, w, h, &top_ribbons(&g, frame_index), coat);
     apply_pixel_outline(&mut rgba_pixels, w, h);
 
     TulkunFrame {
