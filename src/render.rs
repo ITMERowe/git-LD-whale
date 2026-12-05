@@ -4,7 +4,7 @@
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use crate::coat::{ShadeRamp, TopCoat, TulkunCoat};
+use crate::coat::{blend_ramps, ShadeRamp, TopCoat, TulkunCoat};
 use crate::history::AccountSnapshot;
 use crate::swim::{select_behavior, swim_at, Course};
 
@@ -2559,7 +2559,17 @@ impl ForkTail {
 }
 
 /// Paint the tail in the body's colors, replacing the thin tail stock behind its root.
-fn paint_fork_tail(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32, tail: &ForkTail, ramp: &ShadeRamp) {
+/// The four ribbons fade from the body color toward `inner` (middle two) and `outer` (outer two).
+fn paint_fork_tail(
+    rgba_pixels: &mut [[u8; 4]],
+    w: u32,
+    h: u32,
+    tail: &ForkTail,
+    ramp: &ShadeRamp,
+    inner: &ShadeRamp,
+    outer: &ShadeRamp,
+) {
+    let lobe_mid = (tail.mr * 0.2 + tail.mr * 1.25) * 0.5;
     for py in 1..h - 1 {
         for px in 1..w - 1 {
             let idx = (py * w + px) as usize;
@@ -2570,7 +2580,11 @@ fn paint_fork_tail(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32, tail: &ForkTail,
             }
             if tail.contains_local(a, l) {
                 let shade = 0.46 - 0.2 * (a / tail.len) - 0.08 * (l / (tail.mr * 1.25)).abs();
-                rgba_pixels[idx] = choose_shade(ramp, shade, px, py);
+                let to = if l.abs() < lobe_mid { inner } else { outer };
+                // Fade in quarter steps so the GIF palette stays small.
+                let fade = (((a / tail.len - 0.2) / 0.7).clamp(0.0, 1.0) * 4.0).round() / 4.0;
+                let ramp = blend_ramps(*ramp, *to, fade);
+                rgba_pixels[idx] = choose_shade(&ramp, shade + 0.25 * fade, px, py);
             } else if a < tail.len * 0.5 && (l + tail.wave(a)).abs() < tail.mr * 0.7 {
                 rgba_pixels[idx] = [0; 4];
             }
@@ -2638,7 +2652,7 @@ fn paddle_fins(g: &TopScene, frame_index: u32) -> [PaddleFin; 2] {
             fwd,
             out,
             reach: end_half / 0.3,
-            root_half: g.mr * 0.2,
+            root_half: g.mr * 0.28,
             end_half,
             sweep: g.mr * (0.75 + 0.3 * beat),
         }
@@ -2672,9 +2686,9 @@ impl PaddleFin {
         let disc_half = self.end_half;
         let in_disc = ((o - disc_o) / disc_r).hypot(lat / disc_half) <= 1.0;
         // The stalk widens gradually toward the paddle, a gentle slope off the body.
-        let flare = (o / disc_o).clamp(0.0, 1.0).powf(1.6);
-        let in_stalk =
-            o <= disc_o && lat.abs() <= self.root_half + (disc_half * 0.6 - self.root_half) * flare;
+        let flare = (o / disc_o).clamp(0.0, 1.0);
+        let in_stalk = o <= disc_o
+            && lat.abs() <= self.root_half + (disc_half * 0.75 - self.root_half) * flare;
         let v = lat / disc_half;
         if v.abs() < 0.97 {
             let rim = disc_o + disc_r * (1.0 - v * v).sqrt();
@@ -2689,8 +2703,8 @@ impl PaddleFin {
         (in_disc || in_stalk).then_some(false)
     }
 
-    /// Whether a point of the fin is on its Tron disc: two rings round the paddle's middle, a
-    /// dot at the center, and a line down the stalk into the outer ring, one pixel wide.
+    /// Whether a point of the fin is on its Tron disc: a ring round the paddle's middle, a dot at
+    /// the center, and a line down the stalk into the ring, one pixel wide.
     fn on_tron(&self, x: f64, y: f64) -> bool {
         const HALF_PX: f64 = 0.55;
         let (along, o) = self.local(x, y);
@@ -2698,11 +2712,9 @@ impl PaddleFin {
         let (disc_o, disc_r, disc_half) = (self.reach * 0.55, self.reach * 0.3, self.end_half);
         let rho = ((o - disc_o) / disc_r).hypot(lat / disc_half);
         let px_per_rho = disc_r.min(disc_half);
-        let ring = [0.68, 0.38]
-            .iter()
-            .any(|k| (rho - k).abs() * px_per_rho < HALF_PX);
+        let ring = (rho - 0.6).abs() * px_per_rho < HALF_PX;
         let dot = rho * px_per_rho < 1.2;
-        let stalk = o < disc_o - disc_r * 0.68 && lat.abs() < HALF_PX;
+        let stalk = o < disc_o - disc_r * 0.6 && lat.abs() < HALF_PX;
         ring || dot || stalk
     }
 
@@ -3175,11 +3187,6 @@ fn render_top_sprite(
 
     let mut rgba_pixels = vec![[0_u8; 4]; (w * h) as usize];
     let is_calf = bio.maturity < 0.36;
-    let spine_len: f64 = g
-        .spine
-        .windows(2)
-        .map(|p| (p[1].x - p[0].x).hypot(p[1].y - p[0].y))
-        .sum();
 
     for py in 2..(h - 20) {
         for px in 2..(w - 2) {
@@ -3320,7 +3327,7 @@ fn render_top_sprite(
                     rgba_pixels[p_idx] = choose_shade(patch, 0.45 + 0.4 * ridge, px, py);
                     continue;
                 }
-                if tron_circuit(b.u, b.lat_frac, b.active_r, spine_len) {
+                if tron_circuit(b.u, b.lat_frac, b.active_r) {
                     rgba_pixels[p_idx] = top.tron[3];
                     continue;
                 }
@@ -3398,14 +3405,16 @@ fn render_top_sprite(
     for fin in shark_fins(&g, frame_index) {
         paint_shark_fin(&mut rgba_pixels, w, h, &fin, &coat.cream);
     }
+    paint_tron_lines(&mut rgba_pixels, w, h, &top);
     paint_fork_tail(
         &mut rgba_pixels,
         w,
         h,
         &fork_tail(&g, frame_index),
         tail_ramp,
+        &top.orca_eye,
+        &top.orca_saddle,
     );
-    paint_tron_lines(&mut rgba_pixels, w, h, &top);
     apply_pixel_outline(&mut rgba_pixels, w, h);
 
     TulkunFrame {
@@ -3415,27 +3424,10 @@ fn render_top_sprite(
     }
 }
 
-/// Whether a body point is on the Tron-style circuit: a line down the middle, and on each side a
-/// lane that steps in and out at right angles, all one pixel wide. `u` runs head to tail and
-/// `lat_frac` across the body; `radius` and `spine_len` turn both into pixels.
-fn tron_circuit(u: f64, lat_frac: f64, radius: f64, spine_len: f64) -> bool {
-    const HALF_PX: f64 = 0.55;
-    let (start, end, step) = (0.14, 0.8, 0.11);
-    if !(start..end).contains(&u) {
-        return false;
-    }
-    let lane = |k: f64| if k.rem_euclid(2.0) < 1.0 { 0.3 } else { 0.62 };
-    let k = ((u - start) / step).floor();
-    let side = lat_frac.abs();
-    let on_lane = (side - lane(k)).abs() * radius < HALF_PX;
-    // The rung joining one lane step to the next: the nearer step boundary, past the first.
-    let jog_u = start + (((u - start) / step).round()) * step;
-    let on_jog = jog_u > start
-        && jog_u < end
-        && (u - jog_u).abs() * spine_len < HALF_PX
-        && (0.3..=0.62).contains(&side);
-    let on_center = u < 0.5 && side * radius < HALF_PX;
-    on_lane || on_jog || on_center
+/// Whether a body point is on the Tron-style line down the middle of the back, one pixel wide.
+/// `u` runs head to tail and `lat_frac` across the body; `radius` turns it into pixels.
+fn tron_circuit(u: f64, lat_frac: f64, radius: f64) -> bool {
+    (0.14..0.5).contains(&u) && lat_frac.abs() * radius < 0.55
 }
 
 /// Glowing lines wherever the body meets a pale part: every other painted pixel touching one.
