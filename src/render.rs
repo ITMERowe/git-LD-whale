@@ -2445,20 +2445,31 @@ fn top_body_profile(u: f64, bio: &TulkunBiology, mr: f64) -> f64 {
     }
 }
 
+/// A top-view side fin rooted at spine position `at_u`, `size` times the base fin, beating
+/// `beat_lag` radians behind the body.
+#[allow(clippy::too_many_arguments)]
 fn build_top_wing(
     spine: &[SpineNode],
     bio: &TulkunBiology,
     side: f64,
     phase: f64,
     scale: f64,
+    at_u: f64,
+    size: f64,
+    beat_lag: f64,
 ) -> TopWing {
-    let mr = bio.max_radius * scale;
-    let bl = bio.body_len * scale;
-    let (rx, ry, _, _, _, f_tx, f_ty, f_nx) = spine_frame_at(spine, 0.35);
+    let mr = bio.max_radius * scale * size;
+    let bl = bio.body_len * scale * size;
+    let (rx, ry, root_r, _, _, f_tx, f_ty, f_nx) = spine_frame_at(spine, at_u);
     let f_ny = f_tx;
     let o_nx = f_nx * side;
     let o_ny = f_ny * side;
-    let beat = (phase - side * 0.32).sin();
+    let beat = (phase - beat_lag - side * 0.32).sin();
+    // Root the fin just inside the body's edge there, whatever the fin's size.
+    let (rx, ry) = (
+        rx + o_nx * (root_r * 0.8 - mr * 0.60),
+        ry + o_ny * (root_r * 0.8 - mr * 0.60),
+    );
     let stub = ((bio.fin_stubbiness - 0.52) / 0.64).clamp(0.0, 1.0);
     let wing_out = mr * lerp(1.85, 2.82, stub);
     let sweep_back = bl * lerp(0.11, 0.175, stub) + mr * 0.22 * beat;
@@ -2820,9 +2831,12 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
         }
     }
 
+    // Large main fins up front and a smaller pair on the back half, beating out of step.
     let wings = vec![
-        build_top_wing(&spine, bio, -1.0, phase, sc),
-        build_top_wing(&spine, bio, 1.0, phase, sc),
+        build_top_wing(&spine, bio, -1.0, phase, sc, 0.35, 1.3, 0.0),
+        build_top_wing(&spine, bio, 1.0, phase, sc, 0.35, 1.3, 0.0),
+        build_top_wing(&spine, bio, -1.0, phase, sc, 0.64, 0.55, 1.2),
+        build_top_wing(&spine, bio, 1.0, phase, sc, 0.64, 0.55, 1.2),
     ];
 
     let mut tail_blades = Vec::with_capacity(2);
