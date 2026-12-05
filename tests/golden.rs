@@ -1,21 +1,12 @@
 use chrono::NaiveDate;
-use git_tulkun::coat::{parse_hex_color, TulkunCoat};
-use git_tulkun::history::{
+use git_ld_whale::battle::render_battle_overlays;
+use git_ld_whale::coat::{parse_hex_color, TulkunCoat};
+use git_ld_whale::history::{
     summarize_calendar_window, AccountSnapshot, ContributionDay, ContributionWindow, LanguageShare,
 };
-use git_tulkun::output::{encode_gif, encode_share_card_webp, encode_webp};
-use git_tulkun::render::{
-    render_share_card_frame, render_still_frame, render_swim_frame, CameraView, TulkunBiology,
-};
-
-fn fnv1a_64(bytes: &[u8]) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for &b in bytes {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
-}
+use git_ld_whale::hud::{render_hud, HUD_WIDTH};
+use git_ld_whale::output::{encode_gif, encode_hud_webp};
+use git_ld_whale::render::{render_frame, TulkunBiology, TOP_LOOP_FRAME_COUNT, TOP_POND_PIXELS};
 
 fn demo_snapshot(commits: u64) -> AccountSnapshot {
     AccountSnapshot {
@@ -42,29 +33,6 @@ fn demo_snapshot(commits: u64) -> AccountSnapshot {
         active_days: 0,
         window_days: 0,
     }
-}
-
-#[test]
-fn stage_boundaries_cover_zero_to_bull_log_scale() {
-    let s0 = TulkunBiology::from_commits(0);
-    assert_eq!(s0.stage_name(), "Baby Tulkun Calf");
-    assert_eq!(s0.hud_stage_label(), "STAGE 1: BABY CALF");
-
-    let s1 = TulkunBiology::from_commits(149);
-    assert_eq!(s1.hud_stage_label(), "STAGE 1: BABY CALF");
-
-    let s2 = TulkunBiology::from_commits(150);
-    assert_eq!(s2.hud_stage_label(), "STAGE 2: YEARLING CALF");
-
-    let s3 = TulkunBiology::from_commits(500);
-    assert_eq!(s3.hud_stage_label(), "STAGE 3: ADOLESCENT");
-
-    let s4 = TulkunBiology::from_commits(1200);
-    assert_eq!(s4.hud_stage_label(), "STAGE 4: MATURE TULKUN");
-
-    let s5 = TulkunBiology::from_commits(2500);
-    assert_eq!(s5.hud_stage_label(), "STAGE 5: ADULT BULL");
-    assert!(s5.body_len > s0.body_len);
 }
 
 #[test]
@@ -103,77 +71,47 @@ fn hex_color_parser_handles_valid_and_invalid_strings() {
 }
 
 #[test]
-fn deterministic_golden_hash_for_still_png_and_share_card() {
-    let snap = demo_snapshot(1250);
-    let coat = TulkunCoat::from_snapshot(&snap, false);
-
-    let frame_a = render_still_frame(&snap, &coat, CameraView::Side);
-    let frame_b = render_still_frame(&snap, &coat, CameraView::Side);
-    assert_eq!(frame_a, frame_b);
-
-    let webp_a = encode_webp(&frame_a).expect("encode_webp succeeds");
-    let webp_b = encode_webp(&frame_b).expect("encode_webp succeeds");
-    assert_eq!(fnv1a_64(&webp_a), fnv1a_64(&webp_b));
-    assert!(webp_a.len() >= 12 && &webp_a[0..4] == b"RIFF" && &webp_a[8..12] == b"WEBP");
-    let rgba_hash = fnv1a_64(frame_a.as_rgba_bytes());
-    println!("GOLDEN_RGBA_HASH=0x{rgba_hash:016x}");
-    assert_eq!(rgba_hash, fnv1a_64(frame_b.as_rgba_bytes()));
-
-    let swim_0 = render_swim_frame(&snap, &coat, CameraView::Side, 0);
-    let swim_1 = render_swim_frame(&snap, &coat, CameraView::Side, 24);
-    let gif_bytes = encode_gif(&[swim_0, swim_1], &[]).expect("encode_gif succeeds");
-    assert!(gif_bytes.starts_with(b"GIF89a"));
-
-    let card = render_share_card_frame(&snap, &coat, CameraView::Side);
-    let card_webp = encode_share_card_webp(&card).expect("encode_share_card_webp succeeds");
-    assert!(card_webp.len() >= 12 && &card_webp[0..4] == b"RIFF" && &card_webp[8..12] == b"WEBP");
+fn bigger_accounts_grow_bigger_whales() {
+    assert!(TulkunBiology::from_commits(2500).body_len > TulkunBiology::from_commits(0).body_len);
 }
 
 #[test]
-fn deterministic_breach_portrait_rendering() {
-    let snap = demo_snapshot(2800);
-    let coat = TulkunCoat::from_snapshot(&snap, true);
-
-    let frame_a = render_still_frame(&snap, &coat, CameraView::Breach);
-    let frame_b = render_still_frame(&snap, &coat, CameraView::Breach);
-    assert_eq!(frame_a, frame_b);
-    assert_eq!(frame_a.width, 240);
-    assert_eq!(frame_a.height, 300);
-    assert!(frame_a.height > frame_a.width);
-
-    let f0 = render_swim_frame(&snap, &coat, CameraView::Breach, 0);
-    let f1 = render_swim_frame(&snap, &coat, CameraView::Breach, 18);
-    let gif_bytes = encode_gif(&[f0, f1], &[]).expect("encode_gif succeeds for breach");
-    assert!(gif_bytes.starts_with(b"GIF89a"));
-
-    let card = render_share_card_frame(&snap, &coat, CameraView::Breach);
-    let card_webp =
-        encode_share_card_webp(&card).expect("encode_share_card_webp succeeds for breach");
-    assert!(card_webp.len() >= 12 && &card_webp[0..4] == b"RIFF" && &card_webp[8..12] == b"WEBP");
-}
-
-#[test]
-fn breach_jump_height_scales_by_stage() {
-    let highest_y_above_water = |commits: u64| -> u32 {
+fn frames_are_deterministic_and_the_whale_stays_in_the_pond() {
+    for commits in [50, 659, 2800] {
         let snap = demo_snapshot(commits);
-        let coat = TulkunCoat::from_snapshot(&snap, true);
-        let mut best_y = u32::MAX;
-        for f in (8_u32..=28).step_by(4) {
-            let frame = render_swim_frame(&snap, &coat, CameraView::Breach, f);
-            for y in 0..195_u32 {
-                for x in 0..frame.width {
-                    if frame.rgba_pixels[(y * frame.width + x) as usize][3] != 0 {
-                        best_y = best_y.min(y);
-                        break;
-                    }
-                }
-            }
+        let coat = TulkunCoat::from_snapshot(&snap);
+        assert_eq!(
+            render_frame(&snap, &coat, 30),
+            render_frame(&snap, &coat, 30)
+        );
+        for f in (0..TOP_LOOP_FRAME_COUNT).step_by(15) {
+            let frame = render_frame(&snap, &coat, f);
+            assert_eq!(
+                (frame.width, frame.height),
+                (TOP_POND_PIXELS, TOP_POND_PIXELS)
+            );
+            let w = frame.width as usize;
+            let touches_edge = frame.rgba_pixels.iter().enumerate().any(|(i, p)| {
+                let (x, y) = (i % w, i / w);
+                p[3] != 0 && (x == 0 || y == 0 || x == w - 1 || y == w - 1)
+            });
+            assert!(
+                !touches_edge,
+                "whale clipped at frame {f} for {commits} commits"
+            );
         }
-        best_y
-    };
+    }
+}
 
-    let calf_highest_y = highest_y_above_water(50);
-    let bull_highest_y = highest_y_above_water(2800);
-    assert!(calf_highest_y < 195);
-    assert!(calf_highest_y > bull_highest_y + 30);
+#[test]
+fn outputs_encode() {
+    let snap = demo_snapshot(659);
+    let coat = TulkunCoat::from_snapshot(&snap);
+    let frames = [render_frame(&snap, &coat, 0), render_frame(&snap, &coat, 1)];
+    let size = TOP_POND_PIXELS * 2;
+    let overlays = render_battle_overlays(&snap, "Test", size, size);
+    let gif = encode_gif(&frames, &overlays).expect("encode_gif succeeds");
+    assert!(gif.starts_with(b"GIF89a"));
+    let card = encode_hud_webp(&render_hud(&snap, HUD_WIDTH)).expect("encode_hud_webp succeeds");
+    assert!(card.len() >= 12 && &card[0..4] == b"RIFF" && &card[8..12] == b"WEBP");
 }

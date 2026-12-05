@@ -107,8 +107,8 @@ pub fn blend_ramps(a: ShadeRamp, b: ShadeRamp, weight_b: f64) -> ShadeRamp {
 
 impl TulkunCoat {
     /// Derive a Tulkun coat from the account's top GitHub languages blended with canon Pandoran biology.
-    pub fn from_snapshot(snapshot: &AccountSnapshot, use_canon_only: bool) -> Self {
-        if use_canon_only || snapshot.languages.is_empty() {
+    pub fn from_snapshot(snapshot: &AccountSnapshot) -> Self {
+        if snapshot.languages.is_empty() {
             return Self {
                 armor: CANON_ARMOR,
                 belly: CANON_BELLY,

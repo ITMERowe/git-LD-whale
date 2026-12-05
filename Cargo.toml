@@ -1,13 +1,12 @@
 [package]
-name = "git-tulkun"
-version = "1.3.0"
+name = "git-ld-whale"
+version = "2.0.0"
 edition = "2021"
-description = "Draw a procedural pixel-art Tulkun whale from a GitHub account's commits and language colors, as a looping GIF for a profile README."
+description = "Draw a pixel-art whale swimming under a game-style battle menu from a GitHub account's activity, as a looping GIF for a profile README."
 license = "MIT"
-repository = "https://github.com/PramudithaN/git-tulkun"
-homepage = "https://pramudithan.github.io/git-tulkun/"
+repository = "https://github.com/ITMERowe/git-LD-whale"
 readme = "README.md"
-keywords = ["github", "profile", "tulkun", "pixel-art", "gif"]
+keywords = ["github", "profile", "whale", "pixel-art", "gif"]
 categories = ["command-line-utilities", "visualization"]
 
 [dependencies]

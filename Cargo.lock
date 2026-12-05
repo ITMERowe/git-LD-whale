@@ -216,8 +216,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "git-tulkun"
-version = "1.3.0"
+name = "git-ld-whale"
+version = "2.0.0"
 dependencies = [
  "chrono",
  "fontdue",

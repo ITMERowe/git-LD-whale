@@ -73,25 +73,6 @@ pub struct AccountSnapshot {
     pub window_days: u32,
 }
 
-impl AccountSnapshot {
-    /// Build a deterministic seed from the account ID and login.
-    pub fn identity_seed(&self) -> u64 {
-        let mut h = self.account_id ^ 0x9e37_79b9_7f4a_7c15;
-        for b in self.login.bytes() {
-            h = (h ^ u64::from(b)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        }
-        h
-    }
-}
-
-/// Summarize daily contributions in the current calendar year into total, current month, current streak, and longest streak.
-pub fn summarize_calendar(
-    days: &[ContributionDay],
-    observed_on: NaiveDate,
-) -> (u64, u64, u32, u32) {
-    summarize_calendar_window(days, observed_on, ContributionWindow::Annual)
-}
-
 /// Summarize daily contributions across `window` (`Annual` or `Rolling365`).
 /// Days with a contribution in the window up to `observed_on`, and how many days that window has
 /// had so far.

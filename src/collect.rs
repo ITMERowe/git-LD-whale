@@ -58,11 +58,6 @@ query($login: String!) {
 }
 "#;
 
-/// Collect an `AccountSnapshot` for `login` using the default `Annual` window.
-pub fn collect_account_snapshot(login: &str) -> Result<AccountSnapshot, String> {
-    collect_account_snapshot_with_window(login, ContributionWindow::Annual)
-}
-
 /// Collect an `AccountSnapshot` for `login` across `window` (`Annual` or `Rolling365`).
 pub fn collect_account_snapshot_with_window(
     login: &str,
