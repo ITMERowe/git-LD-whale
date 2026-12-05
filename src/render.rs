@@ -2625,7 +2625,7 @@ fn paddle_fins(g: &TopScene, frame_index: u32) -> [PaddleFin; 2] {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let (x, y, r, _, _, tx, ty, _) = spine_frame_at(&g.spine, 0.35);
     // The paddle is a little wider than the body at its widest, and the whole fin scales with
-    // it: in `hit` the paddle's radius is 0.27 of the reach.
+    // it: in `hit` the paddle's radius is 0.3 of the reach.
     let mid_r = spine_frame_at(&g.spine, 0.42).2;
     let end_half = mid_r * 1.1;
     // The spine runs head to tail, so its tangent points back.
@@ -2637,7 +2637,7 @@ fn paddle_fins(g: &TopScene, frame_index: u32) -> [PaddleFin; 2] {
             root: (x + out.0 * r * 0.7, y + out.1 * r * 0.7),
             fwd,
             out,
-            reach: end_half / 0.27,
+            reach: end_half / 0.3,
             root_half: g.mr * 0.2,
             end_half,
             sweep: g.mr * (0.75 + 0.3 * beat),
@@ -2667,8 +2667,8 @@ impl PaddleFin {
             return None;
         }
         let lat = along - self.center(o);
-        let disc_o = self.reach * 0.6;
-        let disc_r = self.reach * 0.27;
+        let disc_o = self.reach * 0.55;
+        let disc_r = self.reach * 0.3;
         let disc_half = self.end_half;
         let in_disc = ((o - disc_o) / disc_r).hypot(lat / disc_half) <= 1.0;
         // The stalk widens gradually toward the paddle, a gentle slope off the body.
