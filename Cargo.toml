@@ -12,6 +12,7 @@ categories = ["command-line-utilities", "visualization"]
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+fontdue = "0.9"
 gif = "0.13"
 image = { version = "0.25", default-features = false, features = ["webp"] }
 serde = { version = "1", features = ["derive"] }

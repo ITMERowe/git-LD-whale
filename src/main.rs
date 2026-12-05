@@ -14,12 +14,13 @@ use chrono::NaiveDate;
 use git_tulkun::coat::TulkunCoat;
 use git_tulkun::collect::collect_account_snapshot_with_window;
 use git_tulkun::history::{AccountSnapshot, ContributionWindow, LanguageShare};
+use git_tulkun::hud::{render_hud, HUD_CROP, HUD_HEIGHT};
 use git_tulkun::output::{
     encode_gif, encode_preview_html, encode_share_card_webp, encode_webp, EXPORT_SCALE,
 };
 use git_tulkun::render::{
     render_share_card_frame, render_still_frame, render_swim_frame, CameraView, TulkunBiology,
-    TulkunFrame, LOOP_FRAME_COUNT,
+    TulkunFrame,
 };
 
 fn main() -> ExitCode {
@@ -200,12 +201,14 @@ fn render_to_directory(
     canon_only: bool,
 ) -> Result<(), String> {
     let coat = TulkunCoat::from_snapshot(snapshot, canon_only);
-    let swim_frames: Vec<TulkunFrame> = (0..LOOP_FRAME_COUNT)
+    let swim_frames: Vec<TulkunFrame> = (0..view.loop_frame_count())
         .map(|f| render_swim_frame(snapshot, &coat, view, f))
         .collect();
 
-    let gif_bytes = encode_gif(&swim_frames)?;
-    let webp_bytes = encode_webp(&render_still_frame(snapshot, &coat, view))?;
+    let (native_w, native_h) = view.dimensions();
+    let hud = render_hud(snapshot, native_w * EXPORT_SCALE);
+    let gif_bytes = encode_gif(&swim_frames, Some(&hud))?;
+    let webp_bytes = encode_webp(&render_still_frame(snapshot, &coat, view), Some(&hud))?;
     let share_card_bytes = encode_share_card_webp(&render_share_card_frame(snapshot, &coat, view))?;
 
     let bio = TulkunBiology::from_commits(
@@ -219,9 +222,11 @@ fn render_to_directory(
         bio.stage_name(),
         bio.commits
     );
-    let (native_w, native_h) = view.dimensions();
-    let preview_html =
-        encode_preview_html(&caption, native_w * EXPORT_SCALE, native_h * EXPORT_SCALE);
+    let preview_html = encode_preview_html(
+        &caption,
+        native_w * EXPORT_SCALE,
+        native_h * EXPORT_SCALE - HUD_CROP + HUD_HEIGHT,
+    );
 
     fs::create_dir_all(output_dir).map_err(|e| format!("{}: {e}", output_dir.display()))?;
     let gif_path = output_dir.join("tulkun.gif");

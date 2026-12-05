@@ -6,6 +6,7 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use crate::coat::{ShadeRamp, TulkunCoat};
 use crate::history::AccountSnapshot;
+use crate::swim::{select_behavior, swim_at, Course};
 
 /// Native canvas width in pixels (exported at 2x scale = 640px).
 pub const FRAME_WIDTH_PIXELS: u32 = 320;
@@ -19,6 +20,17 @@ pub const BREACH_HEIGHT_PIXELS: u32 = 300;
 pub const FRAMES_PER_SECOND: u32 = 25;
 /// Total frames in one seamless deep-ocean swimming loop (75 frames = 3.0 seconds at 25 FPS).
 pub const LOOP_FRAME_COUNT: u32 = 75;
+/// Native square pond for `CameraView::Top`, plus the 20 rows the stats strip trims off.
+pub const TOP_POND_PIXELS: u32 = 240;
+/// The top view's loop: three of the 75-frame body waves, nine seconds, room for a koi lap.
+pub const TOP_LOOP_FRAME_COUNT: u32 = LOOP_FRAME_COUNT * 3;
+/// Lap radius of the top-view pond, in native pixels.
+const TOP_LAP_RADIUS: f64 = 72.0;
+/// Canvas the top-view whale is drawn on before it is bent onto its lap; the fit leaves the
+/// whale at most 150px long.
+const TOP_SPRITE_SIZE: (u32, u32) = (178, 140);
+/// Deep water the top view tints toward with depth.
+const DEEP_WATER: [u8; 3] = [8, 24, 48];
 
 pub const OUTLINE_COLOR: [u8; 4] = [15, 18, 26, 255];
 
@@ -42,9 +54,16 @@ impl CameraView {
     pub fn dimensions(&self) -> (u32, u32) {
         match self {
             CameraView::Breach => (BREACH_WIDTH_PIXELS, BREACH_HEIGHT_PIXELS),
-            CameraView::Side | CameraView::Dive | CameraView::Top => {
-                (FRAME_WIDTH_PIXELS, FRAME_HEIGHT_PIXELS)
-            }
+            CameraView::Top => (TOP_POND_PIXELS, TOP_POND_PIXELS + 20),
+            CameraView::Side | CameraView::Dive => (FRAME_WIDTH_PIXELS, FRAME_HEIGHT_PIXELS),
+        }
+    }
+
+    /// Frames in this view's seamless loop.
+    pub fn loop_frame_count(&self) -> u32 {
+        match self {
+            CameraView::Top => TOP_LOOP_FRAME_COUNT,
+            _ => LOOP_FRAME_COUNT,
         }
     }
 }
@@ -617,9 +636,6 @@ pub fn render_swim_frame(
 
     // Paint subtle drifting deep-ocean bioluminescent plankton motes
     // Removed background dots around creature as requested
-
-    // Paint Bottom-Left Pixel-Art Metrics HUD: Stage Label, Contributions & Top Languages
-    paint_metrics_hud(&mut rgba_pixels, w, h, &bio, coat, snapshot);
 
     let _ = n_pts;
     TulkunFrame {
@@ -1197,62 +1213,6 @@ fn paint_deep_ocean_motes(
     }
 }
 
-/// Paint the bottom-left pixel-art HUD metrics:
-/// Line 1: `<STAGE>` (e.g., `STAGE 4: MATURE TULKUN`, with a glowing language pip)
-/// Line 2: `CONTRIBUTIONS: <count>`
-/// Line 3: Top 3 languages with corresponding pixel-color indicator pips
-fn paint_metrics_hud(
-    rgba_pixels: &mut [[u8; 4]],
-    w: u32,
-    h: u32,
-    bio: &TulkunBiology,
-    coat: &TulkunCoat,
-    snapshot: &AccountSnapshot,
-) {
-    let base_x = 8_u32;
-    let line1_y = h - 23;
-    let line2_y = h - 15;
-    let line3_y = h - 7;
-
-    let pip_color = coat.belly[3];
-    for dy in 0..5_u32 {
-        for dx in 0..3_u32 {
-            set_outlined_pixel(rgba_pixels, w, h, base_x + dx, line1_y + dy, pip_color);
-        }
-    }
-
-    let line1 = bio.hud_stage_label();
-    draw_pixel_string(rgba_pixels, w, h, base_x + 6, line1_y, line1, coat.cream[3]);
-
-    let line2 = format!("CONTRIBUTIONS: {}", bio.commits);
-    draw_pixel_string(rgba_pixels, w, h, base_x, line2_y, &line2, coat.belly[3]);
-
-    // Line 3: Top 3 languages with their respective pixel color dots
-    let mut lang_x = base_x;
-    for lang in snapshot.languages.iter().take(3) {
-        if let Some(rgb) = crate::coat::parse_hex_color(&lang.hex_color) {
-            let col = [rgb[0], rgb[1], rgb[2], 255];
-            for dy in 0..3_u32 {
-                for dx in 0..3_u32 {
-                    set_outlined_pixel(rgba_pixels, w, h, lang_x + dx, line3_y + 1 + dy, col);
-                }
-            }
-        }
-        lang_x += 5;
-        let short_name = lang.name.chars().take(8).collect::<String>();
-        draw_pixel_string(
-            rgba_pixels,
-            w,
-            h,
-            lang_x,
-            line3_y,
-            &short_name,
-            coat.cream[2],
-        );
-        lang_x += (short_name.len() as u32) * 4 + 6;
-    }
-}
-
 /// Native dimensions for the 1280x640 (4x scaled) shareable evolution & social preview card.
 pub const SHARE_CARD_WIDTH_PIXELS: u32 = 320;
 pub const SHARE_CARD_HEIGHT_PIXELS: u32 = 160;
@@ -1654,9 +1614,6 @@ fn render_breach_frame(
         breach_power,
         coat,
     );
-
-    // Bottom-Left Pixel-Art Metrics HUD
-    paint_metrics_hud(&mut rgba_pixels, w, h, &bio, coat, snapshot);
 
     TulkunFrame {
         width: w,
@@ -2856,13 +2813,111 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
     }
 }
 
+/// The top-view whale for one frame, swimming koi-style: bent along a clockwise lap of the pond,
+/// or hovering in place, as the day's behavior decides (see `crate::swim`).
 fn render_top_frame(
     snapshot: &AccountSnapshot,
     coat: &TulkunCoat,
     frame_index: u32,
 ) -> TulkunFrame {
-    let w = FRAME_WIDTH_PIXELS;
-    let h = FRAME_HEIGHT_PIXELS;
+    let (w, h) = CameraView::Top.dimensions();
+    let frame = frame_index % TOP_LOOP_FRAME_COUNT;
+    let swim = swim_at(select_behavior(snapshot), frame, TOP_LOOP_FRAME_COUNT);
+    let (sw, sh) = TOP_SPRITE_SIZE;
+    let sprite = render_top_sprite(snapshot, coat, frame * swim.wave_speed, sw, sh);
+    // The sprite's whale faces right, centered where render_top_sprite fits it.
+    let (scx, scy) = (f64::from(sw) * 0.5, 10.0 + (f64::from(sh) - 34.0) * 0.5);
+    let center = f64::from(TOP_POND_PIXELS) * 0.5;
+
+    let mut rgba_pixels = vec![[0_u8; 4]; (w * h) as usize];
+    for py in 0..TOP_POND_PIXELS {
+        for px in 0..w {
+            let (x, y) = (f64::from(px) + 0.5, f64::from(py) + 0.5);
+            let (sx, sy) = match swim.course {
+                // Arc length along the lap becomes the body's length and distance from the lap
+                // becomes its width, so the whole body curves around the pond.
+                Course::Lap { angle_radians } => {
+                    let (dx, dy) = (x - center, y - center);
+                    let turn = (dy.atan2(dx) - angle_radians + PI).rem_euclid(TAU) - PI;
+                    (
+                        scx + TOP_LAP_RADIUS * turn,
+                        scy + (TOP_LAP_RADIUS - dx.hypot(dy)),
+                    )
+                }
+                Course::Hover {
+                    heading_radians,
+                    drift_pixels,
+                } => {
+                    let (dx, dy) = (x - center - drift_pixels[0], y - center - drift_pixels[1]);
+                    let (sin, cos) = heading_radians.sin_cos();
+                    (scx + cos * dx + sin * dy, scy - sin * dx + cos * dy)
+                }
+            };
+            if sx < 0.0 || sy < 0.0 || sx >= f64::from(sw) || sy >= f64::from(sh) {
+                continue;
+            }
+            let [r, g, b, a] = sprite.rgba_pixels[(sy as u32 * sw + sx as u32) as usize];
+            if a == 0 {
+                continue;
+            }
+            let k = swim.depth * 0.7;
+            let tint = |c: u8, d: u8| (f64::from(c) * (1.0 - k) + f64::from(d) * k).round() as u8;
+            rgba_pixels[(py * w + px) as usize] = [
+                tint(r, DEEP_WATER[0]),
+                tint(g, DEEP_WATER[1]),
+                tint(b, DEEP_WATER[2]),
+                255,
+            ];
+        }
+    }
+
+    if let (
+        Some(phase),
+        Course::Hover {
+            heading_radians,
+            drift_pixels,
+        },
+    ) = (swim.feeding_phase, swim.course)
+    {
+        // Two rings spreading from just ahead of the snout, fading out as they widen.
+        let ahead = f64::from(sw) * 0.5;
+        let (hx, hy) = (
+            center + drift_pixels[0] + heading_radians.cos() * ahead,
+            center + drift_pixels[1] + heading_radians.sin() * ahead,
+        );
+        for ring_phase in [phase, (phase + 0.5).fract()] {
+            if ring_phase > 0.85 {
+                continue;
+            }
+            let radius = 3.0 + ring_phase * 18.0;
+            let color = coat.cream[3 - (ring_phase * 3.5) as usize];
+            for py in 0..TOP_POND_PIXELS {
+                for px in 0..w {
+                    let d = (f64::from(px) + 0.5 - hx).hypot(f64::from(py) + 0.5 - hy);
+                    let idx = (py * w + px) as usize;
+                    if (d - radius).abs() < 0.6 && rgba_pixels[idx][3] == 0 {
+                        rgba_pixels[idx] = color;
+                    }
+                }
+            }
+        }
+    }
+
+    TulkunFrame {
+        width: w,
+        height: h,
+        rgba_pixels,
+    }
+}
+
+/// The top-view whale facing right on a `w` by `h` canvas, fit inside it.
+fn render_top_sprite(
+    snapshot: &AccountSnapshot,
+    coat: &TulkunCoat,
+    frame_index: u32,
+    w: u32,
+    h: u32,
+) -> TulkunFrame {
     let effective_commits = snapshot
         .total_contributions
         .max(snapshot.monthly_contributions);
@@ -3213,7 +3268,6 @@ fn render_top_frame(
     }
 
     apply_pixel_outline(&mut rgba_pixels, w, h);
-    paint_metrics_hud(&mut rgba_pixels, w, h, &bio, coat, snapshot);
 
     TulkunFrame {
         width: w,
@@ -3753,7 +3807,6 @@ fn render_dive_frame(
     }
 
     apply_pixel_outline(&mut rgba_pixels, w, h);
-    paint_metrics_hud(&mut rgba_pixels, w, h, &bio, coat, snapshot);
 
     TulkunFrame {
         width: w,

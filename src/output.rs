@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use image::codecs::webp::WebPEncoder;
 use image::{ExtendedColorType, ImageEncoder};
 
+use crate::hud::{HudStrip, HUD_CROP};
 use crate::render::{
     TulkunFrame, FRAMES_PER_SECOND, FRAME_HEIGHT_PIXELS, FRAME_WIDTH_PIXELS,
     SHARE_CARD_HEIGHT_PIXELS, SHARE_CARD_WIDTH_PIXELS,
@@ -27,8 +28,32 @@ const GIF_TRANSPARENT_INDEX: u8 = 0;
 
 /// Encode a static lossless WebP (preserving full RGBA transparency) by repeating each native pixel
 /// `EXPORT_SCALE` times in X and Y.
-pub fn encode_webp(frame: &TulkunFrame) -> Result<Vec<u8>, String> {
-    encode_scaled_rgba_webp(&frame.rgba_pixels, frame.width, frame.height, EXPORT_SCALE)
+pub fn encode_webp(frame: &TulkunFrame, hud: Option<&HudStrip>) -> Result<Vec<u8>, String> {
+    let (w, h, pixels) = compose_export(frame, hud);
+    encode_scaled_rgba_webp(&pixels, w, h, 1)
+}
+
+/// Scale a frame by `EXPORT_SCALE`; with a stats strip, trim the empty band at the bottom of the
+/// frame and append the strip below it.
+pub fn compose_export(frame: &TulkunFrame, hud: Option<&HudStrip>) -> (u32, u32, Vec<[u8; 4]>) {
+    let out_w = frame.width * EXPORT_SCALE;
+    let frame_h = frame.height * EXPORT_SCALE - hud.map_or(0, |_| HUD_CROP);
+    let out_h = frame_h + hud.map_or(0, |s| s.height);
+    let mut pixels = vec![[0_u8; 4]; (out_w * out_h) as usize];
+    for y in 0..frame_h {
+        for x in 0..out_w {
+            pixels[(y * out_w + x) as usize] =
+                frame.rgba_pixels[((y / EXPORT_SCALE) * frame.width + x / EXPORT_SCALE) as usize];
+        }
+    }
+    if let Some(strip) = hud {
+        assert_eq!(
+            strip.width, out_w,
+            "stats strip must match the export width"
+        );
+        pixels[(frame_h * out_w) as usize..].copy_from_slice(&strip.pixels);
+    }
+    (out_w, out_h, pixels)
 }
 
 /// Encode a 1280x640 social preview & annual evolution share card lossless WebP from a 320x160 pixel buffer.
@@ -64,17 +89,14 @@ fn encode_scaled_rgba_webp(
     Ok(webp_bytes)
 }
 
-/// Encode a seamless animated GIF at `2x` native resolution repeating forever at `FRAMES_PER_SECOND`.
-pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
+/// Encode a seamless animated GIF at `2x` native resolution repeating forever at `FRAMES_PER_SECOND`,
+/// with the stats strip under every frame when one is given.
+pub fn encode_gif(frames: &[TulkunFrame], hud: Option<&HudStrip>) -> Result<Vec<u8>, String> {
     if frames.is_empty() {
         return Err("GIF requires at least one frame".to_owned());
     }
 
-    let native_w = frames[0].width;
-    let native_h = frames[0].height;
-    let out_w = native_w * EXPORT_SCALE;
-    let out_h = native_h * EXPORT_SCALE;
-
+    let (out_w, out_h, _) = compose_export(&frames[0], hud);
     let mut gif_bytes = Vec::new();
     {
         let mut encoder = gif::Encoder::new(&mut gif_bytes, out_w as u16, out_h as u16, &[])
@@ -84,15 +106,15 @@ pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
             .map_err(|e| e.to_string())?;
 
         for (frame_index, frame) in frames.iter().enumerate() {
-            let [box_left, box_top, box_width, box_height] =
-                find_drawn_box(&frame.rgba_pixels, frame.width, frame.height);
+            let (_, _, pixels) = compose_export(frame, hud);
+            let [box_left, box_top, box_width, box_height] = find_drawn_box(&pixels, out_w, out_h);
             let mut palette_indices: BTreeMap<[u8; 3], u8> = BTreeMap::new();
             let mut palette_channels = vec![0_u8; 3];
-            let mut native_indices = Vec::with_capacity((box_width * box_height) as usize);
+            let mut indices = Vec::with_capacity((box_width * box_height) as usize);
 
-            for ny in box_top..box_top + box_height {
-                for nx in box_left..box_left + box_width {
-                    let [r, g, b, a] = frame.rgba_pixels[(ny * frame.width + nx) as usize];
+            for y in box_top..box_top + box_height {
+                for x in box_left..box_left + box_width {
+                    let [r, g, b, a] = pixels[(y * out_w + x) as usize];
                     let pal_idx = if a == 0 {
                         GIF_TRANSPARENT_INDEX
                     } else if let Some(&idx) = palette_indices.get(&[r, g, b]) {
@@ -105,21 +127,7 @@ pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
                     } else {
                         1
                     };
-                    native_indices.push(pal_idx);
-                }
-            }
-
-            let mut export_indices =
-                Vec::with_capacity(native_indices.len() * (EXPORT_SCALE * EXPORT_SCALE) as usize);
-            for native_row in native_indices.chunks(box_width as usize) {
-                let mut export_row = Vec::with_capacity((box_width * EXPORT_SCALE) as usize);
-                for &idx in native_row {
-                    for _ in 0..EXPORT_SCALE {
-                        export_row.push(idx);
-                    }
-                }
-                for _ in 0..EXPORT_SCALE {
-                    export_indices.extend_from_slice(&export_row);
+                    indices.push(pal_idx);
                 }
             }
 
@@ -128,12 +136,12 @@ pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
                 delay,
                 dispose: gif::DisposalMethod::Background,
                 transparent: Some(GIF_TRANSPARENT_INDEX),
-                left: (box_left * EXPORT_SCALE) as u16,
-                top: (box_top * EXPORT_SCALE) as u16,
-                width: (box_width * EXPORT_SCALE) as u16,
-                height: (box_height * EXPORT_SCALE) as u16,
+                left: box_left as u16,
+                top: box_top as u16,
+                width: box_width as u16,
+                height: box_height as u16,
                 palette: Some(palette_channels),
-                buffer: Cow::Owned(export_indices),
+                buffer: Cow::Owned(indices),
                 ..gif::Frame::default()
             };
             encoder.write_frame(&gif_frame).map_err(|e| e.to_string())?;

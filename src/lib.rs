@@ -3,5 +3,7 @@
 pub mod coat;
 pub mod collect;
 pub mod history;
+pub mod hud;
 pub mod output;
 pub mod render;
+pub mod swim;
