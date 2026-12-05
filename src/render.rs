@@ -2800,22 +2800,24 @@ struct SharkFin {
     tip_back: f64,
 }
 
-/// The back pair, rooted on the back half of the body, flapping gently out of step with the body.
+/// Two dorsal fins on the centerline of the back, a larger one and a smaller one behind it.
+/// Seen from above they stand up toward the viewer, so each shows as a narrow blade leaning a
+/// little to one side, swaying gently with the swim.
 fn shark_fins(g: &TopScene, frame_index: u32) -> [SharkFin; 2] {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
-    let (x, y, r, _, _, tx, ty, _) = spine_frame_at(&g.spine, 0.53);
-    // The spine runs head to tail, so its tangent points back.
-    let fwd = (-tx, -ty);
-    [-1.0_f64, 1.0].map(|side| {
-        let out = (-ty * side, tx * side);
-        let flap = 1.0 + 0.1 * (phase - 1.2 - side * 0.32).sin();
+    [(0.42, 1.0, 0.0), (0.6, 0.65, 0.9)].map(|(at_u, size, lag)| {
+        let (x, y, _, _, _, tx, ty, _) = spine_frame_at(&g.spine, at_u);
+        // The spine runs head to tail, so its tangent points back.
+        let fwd = (-tx, -ty);
+        let out = (-ty, tx);
+        let sway = 1.0 + 0.2 * (phase - lag).sin();
         SharkFin {
-            root: (x + out.0 * r * 0.15, y + out.1 * r * 0.15),
+            root: (x, y),
             fwd,
             out,
-            half_root: g.mr * 0.3,
-            reach: g.mr * 0.58 * flap,
-            tip_back: g.mr * 0.3,
+            half_root: g.mr * 0.4 * size,
+            reach: g.mr * 0.5 * size * sway,
+            tip_back: g.mr * 0.5 * size,
         }
     })
 }
@@ -2855,16 +2857,8 @@ impl SharkFin {
     }
 }
 
-/// Paint a back fin on top of the body: a shadow on the body beside it, then the fin, body-colored
-/// but lit, with a pale rim along the leading edge, so it reads as standing up.
-fn paint_shark_fin(
-    rgba_pixels: &mut [[u8; 4]],
-    w: u32,
-    h: u32,
-    fin: &SharkFin,
-    ramp: &ShadeRamp,
-    rim: &ShadeRamp,
-) {
+/// Paint a back fin on top of the body: a shadow on the body beside it, then the fin, pale, with a pale rim along the leading edge, so it reads as standing up.
+fn paint_shark_fin(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32, fin: &SharkFin, rim: &ShadeRamp) {
     let inside = |x: f64, y: f64| {
         let (along, o) = fin.local(x, y);
         if o < 0.0 || o > fin.reach {
@@ -2875,8 +2869,8 @@ fn paint_shark_fin(
     };
     // The shadow falls toward the tail and outward, as if lit from the head.
     let shadow = (
-        (-fin.fwd.0 + fin.out.0) * 2.4,
-        (-fin.fwd.1 + fin.out.1) * 2.4,
+        (-fin.fwd.0 + fin.out.0) * 3.0,
+        (-fin.fwd.1 + fin.out.1) * 3.0,
     );
     for py in 1..h - 1 {
         for px in 1..w - 1 {
@@ -2886,7 +2880,7 @@ fn paint_shark_fin(
                 rgba_pixels[idx] = if to_lead < 1.6 {
                     choose_shade(rim, 0.9, px, py)
                 } else {
-                    choose_shade(ramp, 0.9 - 0.25 * (o / fin.reach), px, py)
+                    choose_shade(rim, 0.55 - 0.25 * (o / fin.reach), px, py)
                 };
             } else if rgba_pixels[idx][3] != 0 && inside(x - shadow.0, y - shadow.1).is_some() {
                 rgba_pixels[idx] = OUTLINE_COLOR;
@@ -3232,7 +3226,7 @@ fn render_top_sprite(
             let mut head_col = None;
 
             if g.crest_flare <= 0.18 || bio.maturity < 0.35 {
-                let nd = snout_nd(fwd, lat, g.mr * 0.08, g.mr * 0.4, g.mr * 0.55, g.mr * 0.52);
+                let nd = snout_nd(fwd, lat, g.mr * 0.08, g.mr * 0.2, g.mr * 0.55, g.mr * 0.52);
                 if nd <= 1.0 && fwd >= -g.mr * 0.10 {
                     let spotted = smooth_noise(fwd * 0.22 + 3.0, lat * 0.22, 41) > 0.56;
                     let ramp = if spotted { &coat.cream } else { &coat.belly };
@@ -3244,7 +3238,7 @@ fn render_top_sprite(
                     fwd,
                     lat,
                     ncf,
-                    g.nose_r * 0.68,
+                    g.nose_r * 0.34,
                     g.nose_r * 0.96,
                     g.nose_r * 0.82,
                 );
@@ -3452,7 +3446,7 @@ fn render_top_sprite(
 
     let tail_ramp = if is_calf { &coat.belly } else { &coat.armor };
     for fin in shark_fins(&g, frame_index) {
-        paint_shark_fin(&mut rgba_pixels, w, h, &fin, tail_ramp, &coat.cream);
+        paint_shark_fin(&mut rgba_pixels, w, h, &fin, &coat.cream);
     }
     paint_fork_tail(
         &mut rgba_pixels,
