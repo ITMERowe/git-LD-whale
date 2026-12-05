@@ -2784,8 +2784,9 @@ fn snout_nd(fwd: f64, lat: f64, center: f64, front_len: f64, back_len: f64, half
     }
 }
 
-/// One of the back fins, shaped like a shark's dorsal fin laid out sideways from the body: a
-/// curved leading edge sweeping back to a pointed tip and a concave notch in the trailing edge.
+/// One of the back fins: a small shark-style dorsal fin standing up on the whale's back, leaning
+/// out to one side, with a curved leading edge sweeping back to a pointed tip and a concave notch
+/// in the trailing edge.
 struct SharkFin {
     root: (f64, f64),
     /// Unit vector toward the head along the body.
@@ -2809,12 +2810,12 @@ fn shark_fins(g: &TopScene, frame_index: u32) -> [SharkFin; 2] {
         let out = (-ty * side, tx * side);
         let flap = 1.0 + 0.1 * (phase - 1.2 - side * 0.32).sin();
         SharkFin {
-            root: (x + out.0 * r * 0.75, y + out.1 * r * 0.75),
+            root: (x + out.0 * r * 0.15, y + out.1 * r * 0.15),
             fwd,
             out,
-            half_root: g.mr * 0.5,
-            reach: g.mr * 1.3 * flap,
-            tip_back: g.mr * 0.75,
+            half_root: g.mr * 0.3,
+            reach: g.mr * 0.58 * flap,
+            tip_back: g.mr * 0.3,
         }
     })
 }
@@ -2854,8 +2855,8 @@ impl SharkFin {
     }
 }
 
-/// Paint a back fin behind the body: body-colored, with a pale rim along the leading edge like
-/// the front fins.
+/// Paint a back fin on top of the body: a shadow on the body beside it, then the fin, body-colored
+/// but lit, with a pale rim along the leading edge, so it reads as standing up.
 fn paint_shark_fin(
     rgba_pixels: &mut [[u8; 4]],
     w: u32,
@@ -2864,25 +2865,32 @@ fn paint_shark_fin(
     ramp: &ShadeRamp,
     rim: &ShadeRamp,
 ) {
+    let inside = |x: f64, y: f64| {
+        let (along, o) = fin.local(x, y);
+        if o < 0.0 || o > fin.reach {
+            return None;
+        }
+        let (lead, trail) = fin.edges(o / fin.reach);
+        (along <= lead && along >= trail).then_some((lead - along, o))
+    };
+    // The shadow falls toward the tail and outward, as if lit from the head.
+    let shadow = (
+        (-fin.fwd.0 + fin.out.0) * 2.4,
+        (-fin.fwd.1 + fin.out.1) * 2.4,
+    );
     for py in 1..h - 1 {
         for px in 1..w - 1 {
             let idx = (py * w + px) as usize;
-            if rgba_pixels[idx][3] != 0 {
-                continue;
+            let (x, y) = (f64::from(px) + 0.5, f64::from(py) + 0.5);
+            if let Some((to_lead, o)) = inside(x, y) {
+                rgba_pixels[idx] = if to_lead < 1.6 {
+                    choose_shade(rim, 0.9, px, py)
+                } else {
+                    choose_shade(ramp, 0.9 - 0.25 * (o / fin.reach), px, py)
+                };
+            } else if rgba_pixels[idx][3] != 0 && inside(x - shadow.0, y - shadow.1).is_some() {
+                rgba_pixels[idx] = OUTLINE_COLOR;
             }
-            let (along, o) = fin.local(f64::from(px) + 0.5, f64::from(py) + 0.5);
-            if o < 0.0 || o > fin.reach {
-                continue;
-            }
-            let (lead, trail) = fin.edges(o / fin.reach);
-            if along > lead || along < trail {
-                continue;
-            }
-            rgba_pixels[idx] = if lead - along < 1.6 {
-                choose_shade(rim, 0.8, px, py)
-            } else {
-                choose_shade(ramp, 0.42 - 0.18 * (o / fin.reach), px, py)
-            };
         }
     }
 }
@@ -2938,7 +2946,8 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
 
     let mut spike_chains = Vec::new();
     let mut aux_paddles = Vec::new();
-    let mut kuru_whips = Vec::new();
+    // No side whips in the top view.
+    let kuru_whips = Vec::new();
 
     for side in [-1.0_f64, 1.0_f64] {
         if bio.maturity > 0.35 {
@@ -2984,24 +2993,6 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
                 ));
             }
             aux_paddles.push(pts);
-        }
-
-        if bio.kuru_scale > 0.12 && bio.maturity < 0.75 {
-            let mut pts = Vec::with_capacity(9);
-            for k in 0..=8 {
-                let t = k as f64 / 8.0;
-                let (bx, by, br, _, _, btx, _, bnx) = spine_frame_at(&spine, 0.24 + t * 0.44);
-                let bny = btx;
-                let flare = mr * (0.28 + 0.18 * (t * PI).sin())
-                    + (phase - t * 2.5).sin() * mr * 0.08 * side;
-                pts.push(pt_node(
-                    bx + bnx * side * (br + flare),
-                    by + bny * side * (br + flare),
-                    0.75,
-                    t,
-                ));
-            }
-            kuru_whips.push(pts);
         }
     }
 
