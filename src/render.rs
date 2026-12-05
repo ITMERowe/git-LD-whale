@@ -2633,16 +2633,15 @@ struct TopScene {
     aux_paddles: Vec<Vec<SpineNode>>,
     kuru_whips: Vec<Vec<SpineNode>>,
     wings: Vec<TopWing>,
-    tail_blades: Vec<CurvedBlade>,
 }
 
-/// Four long ribbon fins streaming from the tail stock in a fan, rippling with a traveling wave
+/// The tail: four long ribbon fins fanning out from the tail tip, rippling with a traveling wave
 /// that carries on from the body's own wave. Each is a chain of nodes from root to tip.
 fn top_ribbons(g: &TopScene, frame_index: u32) -> Vec<Vec<SpineNode>> {
     const NODES: usize = 28;
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let last = g.spine.len() - 1;
-    let root = g.spine[last - 4];
+    let root = g.spine[last - 1];
     let (bx, by) = (
         g.spine[last].x - g.spine[last - 6].x,
         g.spine[last].y - g.spine[last - 6].y,
@@ -2650,28 +2649,28 @@ fn top_ribbons(g: &TopScene, frame_index: u32) -> Vec<Vec<SpineNode>> {
     let bl = bx.hypot(by).max(1.0);
     let (bx, by) = (bx / bl, by / bl);
     let body_len = (g.spine[0].x - g.spine[last].x).abs().max(1.0);
-    [(-0.5, 0.85), (-0.17, 1.0), (0.17, 1.0), (0.5, 0.85)]
+    [(-0.62_f64, 0.82), (-0.2, 1.0), (0.2, 1.0), (0.62, 0.82)]
         .iter()
         .enumerate()
         .map(|(k, &(spread, length_share))| {
-            let (sin, cos) = (spread * 0.55_f64).sin_cos();
+            let (sin, cos) = spread.sin_cos();
             let (dx, dy) = (bx * cos - by * sin, bx * sin + by * cos);
             let (nx, ny) = (-dy, dx);
-            let len = body_len * 0.62 * length_share;
+            let len = body_len * 0.6 * length_share;
             (0..=NODES)
                 .map(|i| {
                     let t = i as f64 / NODES as f64;
-                    let wave = (4.4 + t * 4.5 - phase + k as f64 * 0.7).sin() * g.mr * 0.55 * t;
-                    let x = root.x + nx * spread * g.mr * 0.7 + dx * len * t + nx * wave;
-                    let y = root.y + ny * spread * g.mr * 0.7 + dy * len * t + ny * wave;
-                    pt_node(x, y, g.mr * 0.17 * (1.0 - 0.55 * t) + 0.7, t)
+                    let wave = (4.4 + t * 4.5 - phase + k as f64 * 0.7).sin() * g.mr * 0.5 * t;
+                    let x = root.x + dx * len * t + nx * wave;
+                    let y = root.y + dy * len * t + ny * wave;
+                    pt_node(x, y, g.mr * 0.3 * (1.0 - 0.8 * t) + 0.6, t)
                 })
                 .collect()
         })
         .collect()
 }
 
-/// Paint ribbon fins only where nothing is drawn yet, so they sit behind the body and flukes:
+/// Paint ribbon fins only where nothing is drawn yet, so they sit behind the body:
 /// darker edges, a pale center stripe.
 fn paint_top_ribbons(
     rgba_pixels: &mut [[u8; 4]],
@@ -2701,8 +2700,8 @@ fn paint_top_ribbons(
                     let r = a.r + (b.r - a.r) * t;
                     let d = (sx - a.x - vx * t).hypot(sy - a.y - vy * t) / r;
                     if d <= 1.0 {
-                        rgba_pixels[idx] = if d < 0.32 {
-                            choose_shade(&coat.cream, 0.7 - 0.3 * (a.u + t / 28.0), px, py)
+                        rgba_pixels[idx] = if d < 0.3 {
+                            coat.cream[2]
                         } else {
                             choose_shade(&coat.belly, 0.55 - 0.3 * d, px, py)
                         };
@@ -2839,50 +2838,6 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
         build_top_wing(&spine, bio, 1.0, phase, sc, 0.64, 0.55, 1.2),
     ];
 
-    let mut tail_blades = Vec::with_capacity(2);
-    let t_beat = (4.4 - phase).sin();
-    let (fx_f, fy_f, _, _, _, ftx_f, fty_f, fnx_f) = spine_frame_at(&spine, 0.91);
-    let fny_f = ftx_f;
-    let dir_vec = |a_rad: f64| -> (f64, f64) {
-        (
-            ftx_f * a_rad.cos() - fty_f * a_rad.sin(),
-            ftx_f * a_rad.sin() + fty_f * a_rad.cos(),
-        )
-    };
-    let stub = ((bio.fin_stubbiness - 0.52) / 0.64).clamp(0.0, 1.0);
-
-    for side in [-1.0_f64, 1.0_f64] {
-        let d_root = dir_vec(side * (46.0_f64.to_radians() + t_beat * 0.04));
-        let d_mid = dir_vec(side * 40.0_f64.to_radians());
-        let d_tip = dir_vec(side * 30.0_f64.to_radians());
-        let fluke_len = mr * lerp(2.15, 2.75, stub);
-        tail_blades.push(build_curved_blade(
-            (
-                fx_f + fnx_f * side * mr * 0.08,
-                fy_f + fny_f * side * mr * 0.08,
-            ),
-            (
-                fx_f + d_root.0 * fluke_len * 0.30,
-                fy_f + d_root.1 * fluke_len * 0.30,
-            ),
-            (
-                fx_f + d_mid.0 * fluke_len * 0.68,
-                fy_f + d_mid.1 * fluke_len * 0.68,
-            ),
-            (fx_f + d_tip.0 * fluke_len, fy_f + d_tip.1 * fluke_len),
-            |s| {
-                leaf_half_profile(s, mr * 0.14, mr * lerp(0.36, 0.44, stub), 0.52, 0.22)
-                    .max(if s < 0.92 { 0.80 } else { 0.45 })
-            },
-            |s| {
-                leaf_half_profile(s, mr * 0.12, mr * lerp(0.28, 0.34, stub), 0.48, 0.22)
-                    .max(if s < 0.92 { 0.75 } else { 0.45 })
-            },
-            0,
-            if side < 0.0 { 0.35 } else { 0.75 },
-        ));
-    }
-
     TopScene {
         spine,
         hx: p0.x,
@@ -2900,7 +2855,6 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
         aux_paddles,
         kuru_whips,
         wings,
-        tail_blades,
     }
 }
 
@@ -3049,11 +3003,6 @@ fn render_top_sprite(
                 expand(p.x, p.y, p.r);
             }
         }
-        for tb in &g0.tail_blades {
-            for p in &tb.bbox_pts {
-                expand(p.x, p.y, p.r);
-            }
-        }
         for ribbon in top_ribbons(&g0, f_idx) {
             for p in &ribbon {
                 expand(p.x, p.y, p.r);
@@ -3094,12 +3043,6 @@ fn render_top_sprite(
     }
     for wing in &mut g.wings {
         for smp in &mut wing.samples {
-            smp.x += off_x;
-            smp.y += off_y;
-        }
-    }
-    for tb in &mut g.tail_blades {
-        for smp in &mut tb.samples {
             smp.x += off_x;
             smp.y += off_y;
         }
@@ -3329,36 +3272,6 @@ fn render_top_sprite(
             }
             if painted {
                 continue;
-            }
-
-            // 5. Curved leaf-shaped caudal tail fan
-            let mut best_tail: Option<BladeHit> = None;
-            for tb in &g.tail_blades {
-                if let Some(h_hit) = sample_curved_blade(tb, sx, sy) {
-                    let replace = match &best_tail {
-                        None => true,
-                        Some(prev) => h_hit.edge_dist > prev.edge_dist,
-                    };
-                    if replace {
-                        best_tail = Some(h_hit);
-                    }
-                }
-            }
-            if let Some(th) = best_tail {
-                if is_calf {
-                    let mut br = 0.62 + 0.3 * (1.0 - th.norm_lat.abs()) * (1.0 - th.s * 0.2);
-                    if th.edge_dist < 0.85 {
-                        br *= 0.82;
-                    }
-                    let use_belly = (th.s < 0.3 || th.norm_lat.abs() < 0.14) && th.s < 0.45;
-                    let ramp = if use_belly { &coat.belly } else { &coat.cream };
-                    rgba_pixels[p_idx] = choose_shade(ramp, br, px, py);
-                } else {
-                    let br = 0.20
-                        + 0.34 * (1.0 - th.norm_lat.abs()) * (1.0 - th.s * 0.38)
-                        + (th.norm_lat * 10.0).sin() * 0.08;
-                    rgba_pixels[p_idx] = choose_shade(&coat.armor, br, px, py);
-                }
             }
         }
     }
