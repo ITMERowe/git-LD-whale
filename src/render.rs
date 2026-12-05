@@ -2689,6 +2689,23 @@ impl PaddleFin {
         (in_disc || in_stalk).then_some(false)
     }
 
+    /// Whether a point of the fin is on its Tron disc: two rings round the paddle's middle, a
+    /// dot at the center, and a line down the stalk into the outer ring, one pixel wide.
+    fn on_tron(&self, x: f64, y: f64) -> bool {
+        const HALF_PX: f64 = 0.55;
+        let (along, o) = self.local(x, y);
+        let lat = along - self.center(o);
+        let (disc_o, disc_r, disc_half) = (self.reach * 0.55, self.reach * 0.3, self.end_half);
+        let rho = ((o - disc_o) / disc_r).hypot(lat / disc_half);
+        let px_per_rho = disc_r.min(disc_half);
+        let ring = [0.68, 0.38]
+            .iter()
+            .any(|k| (rho - k).abs() * px_per_rho < HALF_PX);
+        let dot = rho * px_per_rho < 1.2;
+        let stalk = o < disc_o - disc_r * 0.68 && lat.abs() < HALF_PX;
+        ring || dot || stalk
+    }
+
     fn outline_points(&self) -> Vec<(f64, f64)> {
         [0.0, 0.5, 1.0]
             .iter()
@@ -2714,6 +2731,7 @@ fn paint_paddle_fin(
     fin: &PaddleFin,
     ramp: &ShadeRamp,
     fingers: &ShadeRamp,
+    tron: [u8; 4],
 ) {
     for py in 1..h - 1 {
         for px in 1..w - 1 {
@@ -2724,6 +2742,8 @@ fn paint_paddle_fin(
             if let Some(on_finger) = fin.hit(f64::from(px) + 0.5, f64::from(py) + 0.5) {
                 rgba_pixels[idx] = if on_finger {
                     choose_shade(fingers, 0.9, px, py)
+                } else if fin.on_tron(f64::from(px) + 0.5, f64::from(py) + 0.5) {
+                    tron
                 } else {
                     choose_shade(ramp, 0.4, px, py)
                 };
@@ -3365,7 +3385,15 @@ fn render_top_sprite(
 
     let tail_ramp = if is_calf { &coat.belly } else { &coat.armor };
     for fin in paddle_fins(&g, frame_index) {
-        paint_paddle_fin(&mut rgba_pixels, w, h, &fin, tail_ramp, &coat.cream);
+        paint_paddle_fin(
+            &mut rgba_pixels,
+            w,
+            h,
+            &fin,
+            tail_ramp,
+            &coat.cream,
+            top.tron[3],
+        );
     }
     for fin in shark_fins(&g, frame_index) {
         paint_shark_fin(&mut rgba_pixels, w, h, &fin, &coat.cream);
