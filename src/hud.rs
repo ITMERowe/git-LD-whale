@@ -13,7 +13,7 @@ static FONT_BYTES: &[u8] = include_bytes!("../assets/Inter.ttf");
 
 /// Size of the card in pixels.
 pub const HUD_WIDTH: u32 = 360;
-pub const HUD_HEIGHT: u32 = 156;
+pub const HUD_HEIGHT: u32 = 142;
 
 const PAGE_BG: [u8; 3] = [13, 17, 23];
 const TITLE: [u8; 3] = [158, 124, 255];
@@ -100,13 +100,13 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
         px: vec![[0; 4]; (width * h) as usize],
     };
 
-    let pad = 24.0;
+    let pad = 1.0;
     draw_text(
         &mut cv,
         &font,
         17.0,
         pad,
-        30.0,
+        18.0,
         "Languages by repo count",
         TITLE,
     );
@@ -136,7 +136,7 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
         acc += bar_w * pct / 100.0;
         stops.push((acc, color));
     }
-    fill_rect(&mut cv, bar_x0, 42.0, bar_x1, 50.0, |fx| {
+    fill_rect(&mut cv, bar_x0, 30.0, bar_x1, 38.0, |fx| {
         stops
             .iter()
             .find(|(end, _)| fx < *end)
@@ -148,7 +148,7 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
     let col_w = 176.0;
     for (i, &(name, color, pct)) in top.iter().enumerate() {
         let x = pad + (i / 3) as f32 * col_w;
-        let baseline = 76.0 + (i % 3) as f32 * 22.0;
+        let baseline = 64.0 + (i % 3) as f32 * 22.0;
         fill_rect(&mut cv, x, baseline - 10.0, x + 10.0, baseline, |_| color);
         draw_text(
             &mut cv,
@@ -166,7 +166,7 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
             &font,
             legend_size,
             pad,
-            76.0,
+            64.0,
             "No public languages yet",
             MUTED,
         );
@@ -182,7 +182,7 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
         &font,
         legend_size,
         pad,
-        148.0,
+        136.0,
         &format!("{stage} \u{b7} {effective} contributions"),
         MUTED,
     );
