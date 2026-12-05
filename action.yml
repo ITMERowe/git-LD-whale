@@ -29,6 +29,9 @@ inputs:
   branch:
     description: Target branch when commit is 'true' (defaults to orphan 'output' branch to prevent main history bloat).
     default: output
+  read-token:
+    description: Optional token used only to read your GitHub data, such as a fine-grained token with read access to your private repositories so the repo count includes them. Falls back to 'token'.
+    default: ''
   token:
     description: Token for reading public data and pushing to the output branch.
     default: ${{ github.token }}
@@ -73,8 +76,8 @@ runs:
     - name: Collect the account snapshot
       shell: bash
       env:
-        GITHUB_TOKEN: ${{ inputs.token }}
-        GH_TOKEN: ${{ inputs.token }}
+        GITHUB_TOKEN: ${{ inputs.read-token || inputs.token }}
+        GH_TOKEN: ${{ inputs.read-token || inputs.token }}
         TULKUN_LOGIN: ${{ inputs.login }}
         TULKUN_WINDOW: ${{ inputs.window }}
       run: |

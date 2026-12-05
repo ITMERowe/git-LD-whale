@@ -1,19 +1,18 @@
 //! Smooth-font stats card, its own image beside the whale, on a transparent background: a
-//! "Languages by repo count" block (title, share bar, legend for the top 5 languages, the whale's 5 colors) plus the
-//! stage and contribution count.
+//! "Languages by repo count" block (title, share bar, legend for the top 5 languages, the
+//! whale's 5 colors).
 
 use fontdue::{Font, FontSettings};
 
 use crate::coat::parse_hex_color;
 use crate::history::AccountSnapshot;
-use crate::render::TulkunBiology;
 
 /// Inter (SIL Open Font License, see `assets/Inter-OFL.txt`).
 pub(crate) static FONT_BYTES: &[u8] = include_bytes!("../assets/Inter.ttf");
 
 /// Size of the card in pixels.
 pub const HUD_WIDTH: u32 = 360;
-pub const HUD_HEIGHT: u32 = 142;
+pub const HUD_HEIGHT: u32 = 114;
 
 const PAGE_BG: [u8; 3] = [13, 17, 23];
 pub(crate) const TITLE: [u8; 3] = [158, 124, 255];
@@ -185,49 +184,9 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
         );
     }
 
-    // Stage and contributions on a line under the legend.
-    let effective = snapshot
-        .total_contributions
-        .max(snapshot.monthly_contributions);
-    let stage = title_case(TulkunBiology::from_commits(effective).hud_stage_label());
-    draw_text(
-        &mut cv,
-        &font,
-        legend_size,
-        pad,
-        136.0,
-        &format!("{stage} \u{b7} {effective} contributions"),
-        MUTED,
-    );
-
     HudStrip {
         width,
         height: h,
         pixels: cv.px,
-    }
-}
-
-/// `"STAGE 3: ADOLESCENT"` -> `"Stage 3: Adolescent"`.
-fn title_case(s: &str) -> String {
-    s.split(' ')
-        .map(|w| {
-            let lower = w.to_lowercase();
-            let mut chars = lower.chars();
-            chars
-                .next()
-                .map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::title_case;
-
-    #[test]
-    fn title_case_stage_labels() {
-        assert_eq!(title_case("STAGE 3: ADOLESCENT"), "Stage 3: Adolescent");
-        assert_eq!(title_case("STAGE 5: ADULT BULL"), "Stage 5: Adult Bull");
     }
 }
