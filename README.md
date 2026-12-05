@@ -5,9 +5,6 @@ A pixel-art whale for your GitHub profile README. It swims laps of a square pond
 <p align="center">
   <img src="https://raw.githubusercontent.com/ITMERowe/git-LD-whale/output/tulkun/tulkun.gif" width="460" alt="The whale swimming under its battle menu" />
 </p>
-<p align="center">
-  <img src="https://raw.githubusercontent.com/ITMERowe/git-LD-whale/output/tulkun/languages.webp" width="360" alt="The languages card" />
-</p>
 
 ## What it shows
 
@@ -19,7 +16,7 @@ Seen from above, it has a pointed snout, a pair of round paddle fins with four f
 
 - **Colors** come from your top 5 languages, in GitHub's own language colors:
   1. the body
-  2. the Tron-style lines: one down the middle of the back, one traced just inside the outline, borders around the pale parts, lines between the paddle fingers, and a disc on each paddle fin (a ring, a center dot and a line down the stalk). Each line has a dark edge so it stands out from the body.
+  2. the Tron-style lines
   3. the pale parts: the paddle fingers, the dorsal fins and the rim of the snout
   4. the patches behind the eyes, and the color the two inner tail ribbons fade into
   5. the saddle patch behind the dorsal fins, and the color the two outer tail ribbons fade into
