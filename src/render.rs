@@ -2800,24 +2800,26 @@ struct SharkFin {
     tip_back: f64,
 }
 
-/// Two dorsal fins on the centerline of the back, a larger one and a smaller one behind it.
-/// Seen from above they stand up toward the viewer, so each shows as a narrow blade leaning a
-/// little to one side, swaying gently with the swim.
+/// A pair of dorsal fins on the upper shoulders of the back, mirrored, each angled about 40
+/// degrees out from upright (seen from the front, like ears on a dome). From above each shows
+/// rooted partway out from the centerline, leaning outward, shortened by its tilt, swaying
+/// gently with the swim.
 fn shark_fins(g: &TopScene, frame_index: u32) -> [SharkFin; 2] {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
-    [(0.42, 1.0, 0.0), (0.6, 0.65, 0.9)].map(|(at_u, size, lag)| {
-        let (x, y, _, _, _, tx, ty, _) = spine_frame_at(&g.spine, at_u);
-        // The spine runs head to tail, so its tangent points back.
-        let fwd = (-tx, -ty);
-        let out = (-ty, tx);
-        let sway = 1.0 + 0.2 * (phase - lag).sin();
+    let (x, y, r, _, _, tx, ty, _) = spine_frame_at(&g.spine, 0.45);
+    // The spine runs head to tail, so its tangent points back.
+    let fwd = (-tx, -ty);
+    let tilt_out = 40.0_f64.to_radians().sin();
+    [-1.0_f64, 1.0].map(|side| {
+        let out = (-ty * side, tx * side);
+        let sway = 1.0 + 0.15 * (phase - 1.2 - side * 0.4).sin();
         SharkFin {
-            root: (x, y),
+            root: (x + out.0 * r * 0.5, y + out.1 * r * 0.5),
             fwd,
             out,
-            half_root: g.mr * 0.4 * size,
-            reach: g.mr * 0.5 * size * sway,
-            tip_back: g.mr * 0.5 * size,
+            half_root: g.mr * 0.36,
+            reach: g.mr * 0.85 * tilt_out * sway,
+            tip_back: g.mr * 0.45,
         }
     })
 }
