@@ -2839,7 +2839,7 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
         };
         let x = (0.46 - u_pos) * bl * TOP_BODY_SHARE;
         let y = (u * 4.4 - phase).sin() * mr * (0.28 + 0.64 * smooth_band(0.02, 0.92, u));
-        let girth = 1.0 - 0.04 * (-((u - 0.42) / 0.18).powi(2)).exp();
+        let girth = 1.0 - 0.14 * (-((u - 0.42) / 0.18).powi(2)).exp();
         // Narrow the head's front to a point.
         let taper = 0.15 + 0.85 * smooth_band(0.0, 0.26, u).sqrt();
         spine.push(pt_node(
