@@ -64,7 +64,7 @@ runs:
           name_flag+=(--canon)
         fi
         if [ -n "$WHALE_NAME" ]; then
-          name_flag=(--name "$WHALE_NAME")
+          name_flag+=(--name "$WHALE_NAME")
         fi
         git-ld-whale render "$RUNNER_TEMP/whale-snapshot.json" \
           --output-dir "$WHALE_OUTPUT_DIR" "${name_flag[@]}"
