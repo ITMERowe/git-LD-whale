@@ -1,5 +1,5 @@
 //! Smooth-font stats card, its own image beside the whale, on a transparent background: a
-//! "Languages by repo count" block (title, share bar, legend for the top 3 languages) plus the
+//! "Languages by repo count" block (title, share bar, legend for the top 5 languages, the whale's 5 colors) plus the
 //! stage and contribution count.
 
 use fontdue::{Font, FontSettings};
@@ -12,8 +12,8 @@ use crate::render::TulkunBiology;
 static FONT_BYTES: &[u8] = include_bytes!("../assets/Inter.ttf");
 
 /// Size of the card in pixels.
-pub const HUD_WIDTH: u32 = 400;
-pub const HUD_HEIGHT: u32 = 132;
+pub const HUD_WIDTH: u32 = 360;
+pub const HUD_HEIGHT: u32 = 156;
 
 const PAGE_BG: [u8; 3] = [13, 17, 23];
 const TITLE: [u8; 3] = [158, 124, 255];
@@ -111,12 +111,12 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
         TITLE,
     );
 
-    // Shares are out of every repository language, so the top 3 leave the rest of the bar as track.
+    // Shares are out of every repository language, so the top 5 leave the rest of the bar as track.
     let total: u32 = snapshot.languages.iter().map(|l| l.repo_count).sum();
     let top: Vec<(&str, [u8; 3], f32)> = snapshot
         .languages
         .iter()
-        .take(3)
+        .take(5)
         .map(|l| {
             let color = parse_hex_color(&l.hex_color).unwrap_or(FALLBACK_LANG);
             let pct = if total == 0 {
@@ -143,12 +143,12 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
             .map_or(TRACK, |&(_, c)| c)
     });
 
-    // Legend: column-major like the reference card (1 and 2 on the left, 3 on the right).
+    // Legend: column-major like the reference card (1 to 3 on the left, 4 and 5 on the right).
     let legend_size = 13.0;
     let col_w = 176.0;
     for (i, &(name, color, pct)) in top.iter().enumerate() {
-        let x = pad + (i / 2) as f32 * col_w;
-        let baseline = 76.0 + (i % 2) as f32 * 22.0;
+        let x = pad + (i / 3) as f32 * col_w;
+        let baseline = 76.0 + (i % 3) as f32 * 22.0;
         fill_rect(&mut cv, x, baseline - 10.0, x + 10.0, baseline, |_| color);
         draw_text(
             &mut cv,
@@ -182,7 +182,7 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
         &font,
         legend_size,
         pad,
-        124.0,
+        148.0,
         &format!("{stage} \u{b7} {effective} contributions"),
         MUTED,
     );
