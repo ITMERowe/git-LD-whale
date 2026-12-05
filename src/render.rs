@@ -2784,6 +2784,109 @@ fn snout_nd(fwd: f64, lat: f64, center: f64, front_len: f64, back_len: f64, half
     }
 }
 
+/// One of the back fins, shaped like a shark's dorsal fin laid out sideways from the body: a
+/// curved leading edge sweeping back to a pointed tip and a concave notch in the trailing edge.
+struct SharkFin {
+    root: (f64, f64),
+    /// Unit vector toward the head along the body.
+    fwd: (f64, f64),
+    /// Unit vector out from the body on this fin's side.
+    out: (f64, f64),
+    /// Half the root's length along the body.
+    half_root: f64,
+    /// How far the tip reaches out, and how far behind the root's middle it sits.
+    reach: f64,
+    tip_back: f64,
+}
+
+/// The back pair, rooted on the back half of the body, flapping gently out of step with the body.
+fn shark_fins(g: &TopScene, frame_index: u32) -> [SharkFin; 2] {
+    let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
+    let (x, y, r, _, _, tx, ty, _) = spine_frame_at(&g.spine, 0.53);
+    // The spine runs head to tail, so its tangent points back.
+    let fwd = (-tx, -ty);
+    [-1.0_f64, 1.0].map(|side| {
+        let out = (-ty * side, tx * side);
+        let flap = 1.0 + 0.1 * (phase - 1.2 - side * 0.32).sin();
+        SharkFin {
+            root: (x + out.0 * r * 0.75, y + out.1 * r * 0.75),
+            fwd,
+            out,
+            half_root: g.mr * 0.5,
+            reach: g.mr * 1.3 * flap,
+            tip_back: g.mr * 0.75,
+        }
+    })
+}
+
+impl SharkFin {
+    /// Along-body positions of the leading and trailing edges at share `s` of the reach.
+    fn edges(&self, s: f64) -> (f64, f64) {
+        let lead = self.half_root - (self.half_root + self.tip_back) * s.powf(1.6);
+        let trail = -self.half_root
+            + (self.half_root - self.tip_back) * s
+            + self.half_root * 0.55 * (PI * s).sin();
+        (lead, trail)
+    }
+
+    fn local(&self, x: f64, y: f64) -> (f64, f64) {
+        let (dx, dy) = (x - self.root.0, y - self.root.1);
+        (
+            dx * self.fwd.0 + dy * self.fwd.1,
+            dx * self.out.0 + dy * self.out.1,
+        )
+    }
+
+    fn outline_points(&self) -> Vec<(f64, f64)> {
+        [0.0, 0.5, 1.0]
+            .iter()
+            .flat_map(|&s| {
+                let (lead, trail) = self.edges(s);
+                [lead, trail].map(|along| {
+                    let o = self.reach * s;
+                    (
+                        self.root.0 + self.fwd.0 * along + self.out.0 * o,
+                        self.root.1 + self.fwd.1 * along + self.out.1 * o,
+                    )
+                })
+            })
+            .collect()
+    }
+}
+
+/// Paint a back fin behind the body: body-colored, with a pale rim along the leading edge like
+/// the front fins.
+fn paint_shark_fin(
+    rgba_pixels: &mut [[u8; 4]],
+    w: u32,
+    h: u32,
+    fin: &SharkFin,
+    ramp: &ShadeRamp,
+    rim: &ShadeRamp,
+) {
+    for py in 1..h - 1 {
+        for px in 1..w - 1 {
+            let idx = (py * w + px) as usize;
+            if rgba_pixels[idx][3] != 0 {
+                continue;
+            }
+            let (along, o) = fin.local(f64::from(px) + 0.5, f64::from(py) + 0.5);
+            if o < 0.0 || o > fin.reach {
+                continue;
+            }
+            let (lead, trail) = fin.edges(o / fin.reach);
+            if along > lead || along < trail {
+                continue;
+            }
+            rgba_pixels[idx] = if lead - along < 1.6 {
+                choose_shade(rim, 0.8, px, py)
+            } else {
+                choose_shade(ramp, 0.42 - 0.18 * (o / fin.reach), px, py)
+            };
+        }
+    }
+}
+
 fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let bl = bio.body_len * sc;
@@ -2902,12 +3005,10 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
         }
     }
 
-    // Large main fins up front and a smaller pair on the back half, beating out of step.
+    // Large main fins up front; the back pair is drawn separately (see `shark_fins`).
     let wings = vec![
         build_top_wing(&spine, bio, -1.0, phase, sc, 0.35, 1.3, 0.0),
         build_top_wing(&spine, bio, 1.0, phase, sc, 0.35, 1.3, 0.0),
-        build_top_wing(&spine, bio, -1.0, phase, sc, 0.64, 0.55, 1.2),
-        build_top_wing(&spine, bio, 1.0, phase, sc, 0.64, 0.55, 1.2),
     ];
 
     TopScene {
@@ -3077,6 +3178,11 @@ fn render_top_sprite(
         }
         for (x, y) in fork_tail(&g0, f_idx).outline_points() {
             expand(x, y, 1.0);
+        }
+        for fin in shark_fins(&g0, f_idx) {
+            for (x, y) in fin.outline_points() {
+                expand(x, y, 1.0);
+            }
         }
     }
 
@@ -3354,6 +3460,9 @@ fn render_top_sprite(
     }
 
     let tail_ramp = if is_calf { &coat.belly } else { &coat.armor };
+    for fin in shark_fins(&g, frame_index) {
+        paint_shark_fin(&mut rgba_pixels, w, h, &fin, tail_ramp, &coat.cream);
+    }
     paint_fork_tail(
         &mut rgba_pixels,
         w,
