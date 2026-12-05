@@ -280,7 +280,8 @@ fn draw_overlay(
     } else {
         HP_LOW
     };
-    // Both bars are half the card wide, right-aligned, numbers under the HP bar.
+    // HP is half the card wide, right-aligned, with its numbers under it; EXP spans the card,
+    // sitting on its bottom edge.
     capsule(
         &mut cv,
         font,
@@ -295,7 +296,7 @@ fn draw_overlay(
     capsule(
         &mut cv,
         font,
-        at(424.0, 448.0, 570.0, 460.0),
+        at(290.0, 462.0, 580.0, 476.0),
         "EXP",
         exp,
         EXP,
