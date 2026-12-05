@@ -29,6 +29,8 @@ const TOP_LAP_RADIUS: f64 = 72.0;
 /// Canvas the top-view whale is drawn on before it is bent onto its lap; the fit leaves the
 /// whale at most 150px long.
 const TOP_SPRITE_SIZE: (u32, u32) = (178, 140);
+/// The top-view body's length as a share of the other views', so its fins and tail look larger.
+const TOP_BODY_SHARE: f64 = 0.8;
 /// Deep water the top view tints toward with depth.
 const DEEP_WATER: [u8; 3] = [8, 24, 48];
 
@@ -2468,7 +2470,7 @@ fn fork_tail(g: &TopScene, frame_index: u32) -> ForkTail {
         tip: (tip.x, tip.y),
         back,
         across: (-back.1, back.0),
-        len: body_len * 0.5,
+        len: body_len * 0.5 / TOP_BODY_SHARE,
         mr: g.mr,
         phase,
     }
@@ -2631,7 +2633,7 @@ fn paddle_fins(g: &TopScene, frame_index: u32) -> [PaddleFin; 2] {
             root: (x + out.0 * r * 0.7, y + out.1 * r * 0.7),
             fwd,
             out,
-            reach: g.mr * 2.1,
+            reach: g.mr * 2.5,
             root_half: g.mr * 0.2,
             end_half: g.mr * 0.72,
             sweep: g.mr * (0.75 + 0.3 * beat),
@@ -2661,11 +2663,14 @@ impl PaddleFin {
             return None;
         }
         let lat = along - self.center(o);
-        let disc_o = self.reach * 0.5;
-        let disc_r = self.reach * 0.32;
+        let disc_o = self.reach * 0.6;
+        let disc_r = self.reach * 0.27;
         let disc_half = self.end_half;
         let in_disc = ((o - disc_o) / disc_r).hypot(lat / disc_half) <= 1.0;
-        let in_stalk = o <= disc_o && lat.abs() <= self.root_half;
+        // The stalk widens gradually toward the paddle, a gentle slope off the body.
+        let flare = (o / disc_o).clamp(0.0, 1.0).powf(1.6);
+        let in_stalk =
+            o <= disc_o && lat.abs() <= self.root_half + (disc_half * 0.6 - self.root_half) * flare;
         let v = lat / disc_half;
         if v.abs() < 0.97 {
             let rim = disc_o + disc_r * (1.0 - v * v).sqrt();
@@ -2821,9 +2826,11 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
     let mut spine = Vec::with_capacity(39);
     for i in 0..=38 {
         let u = i as f64 / 38.0;
-        let x = (0.46 - u) * bl;
+        // A shorter body than the other views, widened through the middle.
+        let x = (0.46 - u) * bl * TOP_BODY_SHARE;
         let y = (u * 4.4 - phase).sin() * mr * (0.28 + 0.64 * smooth_band(0.02, 0.92, u));
-        spine.push(pt_node(x, y, top_body_profile(u, bio, mr), u));
+        let girth = 1.0 + 0.2 * (-((u - 0.42) / 0.18).powi(2)).exp();
+        spine.push(pt_node(x, y, top_body_profile(u, bio, mr) * girth, u));
     }
 
     let p0 = spine[0];
