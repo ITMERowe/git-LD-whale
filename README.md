@@ -3,10 +3,10 @@
 A pixel-art whale for your GitHub profile README. It swims laps of a square pond under a game-style battle menu, and everything on screen comes from your GitHub activity. A second image, a languages card, can sit beside it.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ITMERowe/git-LD-whale/output/tulkun/tulkun.gif" width="460" alt="The whale swimming under its battle menu" />
+  <img src="https://raw.githubusercontent.com/ITMERowe/git-LD-whale/refs/heads/output/tulkun/tulkun.gif" width="460" alt="The whale swimming under its battle menu" />
 </p>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ITMERowe/git-LD-whale/output/tulkun/languages.webp" width="360" alt="The languages card" />
+  <img src="https://raw.githubusercontent.com/ITMERowe/git-LD-whale/refs/heads/output/tulkun/languages.webp" width="360" alt="The languages card" />
 </p>
 
 ## What it shows
