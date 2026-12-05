@@ -2773,6 +2773,17 @@ fn paint_fork_tail(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32, tail: &ForkTail,
     }
 }
 
+/// Normalized distance inside the top-view snout: 1 on its edge. Behind `center` it is an
+/// ellipse; ahead of it the sides curve in to a blunt point `front_len` ahead.
+fn snout_nd(fwd: f64, lat: f64, center: f64, front_len: f64, back_len: f64, half_w: f64) -> f64 {
+    let f = fwd - center;
+    if f <= 0.0 {
+        (f / back_len).hypot(lat / half_w)
+    } else {
+        (lat / half_w).powf(1.4) + f / front_len
+    }
+}
+
 fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let bl = bio.body_len * sc;
@@ -3124,7 +3135,7 @@ fn render_top_sprite(
             let mut head_col = None;
 
             if g.crest_flare <= 0.18 || bio.maturity < 0.35 {
-                let nd = ((fwd - g.mr * 0.08) / (g.mr * 0.55)).hypot(lat / (g.mr * 0.52));
+                let nd = snout_nd(fwd, lat, g.mr * 0.08, g.mr * 0.4, g.mr * 0.55, g.mr * 0.52);
                 if nd <= 1.0 && fwd >= -g.mr * 0.10 {
                     let spotted = smooth_noise(fwd * 0.22 + 3.0, lat * 0.22, 41) > 0.56;
                     let ramp = if spotted { &coat.cream } else { &coat.belly };
@@ -3132,7 +3143,14 @@ fn render_top_sprite(
                 }
             } else {
                 let ncf = g.mr * 0.26;
-                let nd = ((fwd - ncf) / (g.nose_r * 0.96)).hypot(lat / (g.nose_r * 0.82));
+                let nd = snout_nd(
+                    fwd,
+                    lat,
+                    ncf,
+                    g.nose_r * 0.68,
+                    g.nose_r * 0.96,
+                    g.nose_r * 0.82,
+                );
                 if nd <= 1.0 && fwd >= -g.mr * 0.10 {
                     let stripe = smooth_band(ncf + g.nose_r * 0.05, ncf - g.nose_r * 0.85, fwd)
                         > 0.50
