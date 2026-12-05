@@ -191,10 +191,9 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                     language: language.to_owned(),
                     hex_color: hex.to_owned(),
                     commits,
+                    branches: commits / 10 + 1,
                 })
                 .collect(),
-                public_repos: 19,
-                total_repos: 30,
                 active_days: 210,
                 window_days: 305,
             };

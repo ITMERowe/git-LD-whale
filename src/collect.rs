@@ -21,12 +21,6 @@ const ACCOUNT_QUERY: &str = r#"
 query($login: String!) {
   user(login: $login) {
     databaseId
-    publicRepos: repositories(ownerAffiliations: OWNER, privacy: PUBLIC) {
-      totalCount
-    }
-    allRepos: repositories(ownerAffiliations: OWNER) {
-      totalCount
-    }
     repositories(first: 100, ownerAffiliations: OWNER, isFork: false, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
         primaryLanguage {
@@ -39,6 +33,9 @@ query($login: String!) {
       commitContributionsByRepository(maxRepositories: 4) {
         repository {
           name
+          refs(refPrefix: "refs/heads/") {
+            totalCount
+          }
           primaryLanguage {
             name
             color
@@ -222,17 +219,16 @@ fn parse_graphql_snapshot(
                             .and_then(|c| c.get("totalCount"))
                             .and_then(Value::as_u64)
                             .unwrap_or(0) as u32,
+                        branches: repo
+                            .get("refs")
+                            .and_then(|r| r.get("totalCount"))
+                            .and_then(Value::as_u64)
+                            .unwrap_or(0) as u32,
                     })
                 })
                 .collect()
         });
     top_repos.sort_by_key(|r| std::cmp::Reverse(r.commits));
-    let repo_total = |key: &str| {
-        user.get(key)
-            .and_then(|r| r.get("totalCount"))
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as u32
-    };
 
     Ok(AccountSnapshot {
         login: login.to_owned(),
@@ -246,8 +242,6 @@ fn parse_graphql_snapshot(
         top_repos,
         active_days,
         window_days,
-        public_repos: repo_total("publicRepos"),
-        total_repos: repo_total("allRepos"),
     })
 }
 
@@ -331,15 +325,6 @@ fn fetch_public_rest_snapshot(
         top_repos: Vec::new(),
         active_days,
         window_days,
-        // Without a token only public repositories are visible.
-        public_repos: user_json
-            .get("public_repos")
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as u32,
-        total_repos: user_json
-            .get("public_repos")
-            .and_then(Value::as_u64)
-            .unwrap_or(0) as u32,
     })
 }
 

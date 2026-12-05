@@ -39,8 +39,6 @@ fn demo_snapshot(commits: u64) -> AccountSnapshot {
             },
         ],
         top_repos: Vec::new(),
-        public_repos: 0,
-        total_repos: 0,
         active_days: 0,
         window_days: 0,
     }

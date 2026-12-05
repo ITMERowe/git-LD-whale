@@ -34,6 +34,9 @@ pub struct RepoCommits {
     pub hex_color: String,
     /// The user's commits to it in the window.
     pub commits: u32,
+    /// Branches in the repository.
+    #[serde(default)]
+    pub branches: u32,
 }
 
 /// One day of GitHub contribution activity.
@@ -62,12 +65,6 @@ pub struct AccountSnapshot {
     /// Up to four repositories the user committed to most, most commits first.
     #[serde(default)]
     pub top_repos: Vec<RepoCommits>,
-    /// Public repositories the user owns.
-    #[serde(default)]
-    pub public_repos: u32,
-    /// All repositories the user owns that the collecting token can see.
-    #[serde(default)]
-    pub total_repos: u32,
     /// Days with at least one contribution in the window.
     #[serde(default)]
     pub active_days: u32,
