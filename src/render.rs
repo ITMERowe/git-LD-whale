@@ -2635,86 +2635,144 @@ struct TopScene {
     wings: Vec<TopWing>,
 }
 
-/// The tail, shaped like a fork: four ribbon tines that grow out of the tail tip together, curve
-/// apart into parallel lines, and ripple with a traveling wave that carries on from the body's
-/// own wave. Their wide roots overlap into a webbed base. Each tine is a chain of nodes from root
-/// to tip.
-fn top_ribbons(g: &TopScene, frame_index: u32) -> Vec<Vec<SpineNode>> {
-    const NODES: usize = 28;
+/// The top-view tail, drawn from a sketch: a narrow stem off the tail tip, shoulders sloping out
+/// to a wide plate with rounded corners, a U-notched gap splitting it into two lobes, a thin slit
+/// down each lobe making four tines, and a small notch at each tine's end. A traveling wave that
+/// carries on from the body's own wave ripples it sideways, more toward the ends.
+struct ForkTail {
+    tip: (f64, f64),
+    /// Unit vector pointing back along the tail.
+    back: (f64, f64),
+    /// Unit vector across the tail.
+    across: (f64, f64),
+    len: f64,
+    mr: f64,
+    phase: f64,
+}
+
+fn fork_tail(g: &TopScene, frame_index: u32) -> ForkTail {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let last = g.spine.len() - 1;
     let tip = g.spine[last];
     let (bx, by) = (tip.x - g.spine[last - 6].x, tip.y - g.spine[last - 6].y);
     let bl = bx.hypot(by).max(1.0);
-    let (bx, by) = (bx / bl, by / bl);
-    let (nx, ny) = (-by, bx);
+    let back = (bx / bl, by / bl);
     let body_len = (g.spine[0].x - tip.x).abs().max(1.0);
-    let half_span = g.mr * 0.95;
-    let tine_r = g.mr * 0.2;
-    let (cx, cy) = (tip.x, tip.y);
-    let mut parts = Vec::with_capacity(4);
-    for k in 0..4 {
-        let offset = half_span * (k as f64 / 1.5 - 1.0);
-        let len = body_len * 0.55;
-        parts.push(
-            (0..=NODES)
-                .map(|i| {
-                    let t = i as f64 / NODES as f64;
-                    let wave = (4.4 + t * 4.0 - phase).sin() * g.mr * 0.35 * t;
-                    // Roots start bunched at the tip and ease out to full spacing by a third of
-                    // the way along.
-                    let spread = 0.2 + 0.8 * smooth_band(0.0, 0.33, t);
-                    let lat = offset * spread + wave;
-                    pt_node(
-                        cx + bx * len * t + nx * lat,
-                        cy + by * len * t + ny * lat,
-                        tine_r * (1.0 - 0.45 * t + 0.6 * (1.0 - smooth_band(0.0, 0.25, t))) + 0.5,
-                        t,
-                    )
-                })
-                .collect(),
-        );
+    ForkTail {
+        tip: (tip.x, tip.y),
+        back,
+        across: (-back.1, back.0),
+        len: body_len * 0.5,
+        mr: g.mr,
+        phase,
     }
-    parts
 }
 
-/// Paint ribbon fins only where nothing is drawn yet, so they sit behind the body:
-/// darker edges, a pale center stripe.
-fn paint_top_ribbons(
+impl ForkTail {
+    fn wave(&self, a: f64) -> f64 {
+        let t = (a / self.len).clamp(0.0, 1.0);
+        (4.4 + t * 4.0 - self.phase).sin() * self.mr * 0.3 * t
+    }
+
+    /// Whether the point `a` back from the tip and `l` across the tail's center line (with the
+    /// wave already taken out) is inside the tail.
+    fn contains_local(&self, a: f64, l: f64) -> bool {
+        let len = self.len;
+        let span = self.mr * 1.25;
+        let stem_r = self.mr * 0.28;
+        let gap = self.mr * 0.2;
+        let slit = self.mr * 0.11;
+        let l_abs = l.abs();
+        if a < 0.0 || a > len || l_abs > span {
+            return false;
+        }
+        // Stem, then the plate whose top edge slopes down toward the outer corners.
+        let stem_end = len * 0.1;
+        let plate_top = stem_end + len * 0.06 * (l_abs / span);
+        if a < plate_top {
+            return l_abs <= stem_r;
+        }
+        let corner_r = len * 0.06;
+        let corner_a = stem_end + len * 0.06 + corner_r;
+        if a < corner_a && l_abs > span - corner_r {
+            return (l_abs - (span - corner_r)).hypot(a - corner_a) <= corner_r;
+        }
+        // U-notched gap between the lobes.
+        let gap_start = plate_top + len * 0.03 + gap * 1.6;
+        if l_abs < gap * 1.6 && a > gap_start - gap * 1.6 {
+            let u_center = gap_start;
+            if a >= u_center && l_abs < gap || (l_abs).hypot(a - u_center) < gap * 1.6 {
+                return false;
+            }
+        }
+        // A thin slit down the middle of each lobe.
+        let lobe_mid = (gap + span) * 0.5;
+        let slit_start = len * 0.3;
+        let off = (l_abs - lobe_mid).abs();
+        if a >= slit_start && off < slit || (off).hypot(a - slit_start) < slit {
+            return false;
+        }
+        // Small notch in the end of each tine.
+        let notch_r = self.mr * 0.13;
+        for tine_mid in [
+            (gap + lobe_mid - slit) * 0.5,
+            (lobe_mid + slit + span) * 0.5,
+        ] {
+            if (l_abs - tine_mid).hypot(a - len) < notch_r {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn local(&self, x: f64, y: f64) -> (f64, f64) {
+        let (dx, dy) = (x - self.tip.0, y - self.tip.1);
+        let a = dx * self.back.0 + dy * self.back.1;
+        let l = dx * self.across.0 + dy * self.across.1;
+        (a, l - self.wave(a))
+    }
+
+    fn contains(&self, x: f64, y: f64) -> bool {
+        let (a, l) = self.local(x, y);
+        self.contains_local(a, l)
+    }
+
+    /// Points around the tail's outer edge, for fitting it on the canvas.
+    fn outline_points(&self) -> Vec<(f64, f64)> {
+        let span = self.mr * 1.25 + self.mr * 0.3;
+        [0.0, 0.25, 0.5, 0.75, 1.0]
+            .iter()
+            .flat_map(|&t| {
+                let a = self.len * t;
+                [-span, span].map(|l| {
+                    (
+                        self.tip.0 + self.back.0 * a + self.across.0 * l,
+                        self.tip.1 + self.back.1 * a + self.across.1 * l,
+                    )
+                })
+            })
+            .collect()
+    }
+}
+
+/// Paint the tail only where nothing is drawn yet, so it sits behind the body.
+fn paint_fork_tail(
     rgba_pixels: &mut [[u8; 4]],
     w: u32,
     h: u32,
-    ribbons: &[Vec<SpineNode>],
+    tail: &ForkTail,
     coat: &TulkunCoat,
 ) {
-    for ribbon in ribbons {
-        for seg in ribbon.windows(2) {
-            let (a, b) = (seg[0], seg[1]);
-            let r_max = a.r.max(b.r);
-            let x0 = (a.x.min(b.x) - r_max).floor().max(1.0) as u32;
-            let x1 = (a.x.max(b.x) + r_max).ceil().min(f64::from(w) - 2.0) as u32;
-            let y0 = (a.y.min(b.y) - r_max).floor().max(1.0) as u32;
-            let y1 = (a.y.max(b.y) + r_max).ceil().min(f64::from(h) - 2.0) as u32;
-            let (vx, vy) = (b.x - a.x, b.y - a.y);
-            let vv = (vx * vx + vy * vy).max(1e-9);
-            for py in y0..=y1 {
-                for px in x0..=x1 {
-                    let idx = (py * w + px) as usize;
-                    if rgba_pixels[idx][3] != 0 {
-                        continue;
-                    }
-                    let (sx, sy) = (f64::from(px) + 0.5, f64::from(py) + 0.5);
-                    let t = (((sx - a.x) * vx + (sy - a.y) * vy) / vv).clamp(0.0, 1.0);
-                    let r = a.r + (b.r - a.r) * t;
-                    let d = (sx - a.x - vx * t).hypot(sy - a.y - vy * t) / r;
-                    if d <= 1.0 {
-                        rgba_pixels[idx] = if d < 0.3 {
-                            coat.cream[2]
-                        } else {
-                            choose_shade(&coat.belly, 0.55 - 0.3 * d, px, py)
-                        };
-                    }
-                }
+    for py in 1..h - 1 {
+        for px in 1..w - 1 {
+            let idx = (py * w + px) as usize;
+            if rgba_pixels[idx][3] != 0 {
+                continue;
+            }
+            let (x, y) = (f64::from(px) + 0.5, f64::from(py) + 0.5);
+            if tail.contains(x, y) {
+                let (a, _) = tail.local(x, y);
+                rgba_pixels[idx] = choose_shade(&coat.belly, 0.6 - 0.25 * (a / tail.len), px, py);
             }
         }
     }
@@ -3011,10 +3069,8 @@ fn render_top_sprite(
                 expand(p.x, p.y, p.r);
             }
         }
-        for ribbon in top_ribbons(&g0, f_idx) {
-            for p in &ribbon {
-                expand(p.x, p.y, p.r);
-            }
+        for (x, y) in fork_tail(&g0, f_idx).outline_points() {
+            expand(x, y, 1.0);
         }
     }
 
@@ -3284,7 +3340,7 @@ fn render_top_sprite(
         }
     }
 
-    paint_top_ribbons(&mut rgba_pixels, w, h, &top_ribbons(&g, frame_index), coat);
+    paint_fork_tail(&mut rgba_pixels, w, h, &fork_tail(&g, frame_index), coat);
     apply_pixel_outline(&mut rgba_pixels, w, h);
 
     TulkunFrame {
