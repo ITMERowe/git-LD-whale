@@ -8,13 +8,22 @@ use fontdue::{Font, FontSettings};
 
 use crate::coat::parse_hex_color;
 use crate::history::AccountSnapshot;
-use crate::hud::{draw_text, text_width, Canvas, FONT_BYTES, MUTED, TEXT, TITLE, TRACK};
+use crate::hud::{draw_text, text_width, Canvas, FONT_BYTES};
 
-const PANEL: [u8; 3] = [22, 27, 34];
-const BORDER: [u8; 3] = [201, 209, 217];
-const HP_HIGH: [u8; 3] = [63, 185, 80];
-const HP_MID: [u8; 3] = [210, 153, 34];
-const HP_LOW: [u8; 3] = [248, 81, 73];
+/// Panels: a light card with a dark frame, a colored inner rim and a hard drop shadow.
+const CARD: [u8; 3] = [244, 240, 228];
+const FRAME: [u8; 3] = [36, 41, 51];
+const RIM: [u8; 3] = [158, 124, 255];
+const SHADOW: [u8; 3] = [8, 10, 14];
+const INK: [u8; 3] = [40, 44, 52];
+const INK_SOFT: [u8; 3] = [112, 116, 128];
+const BAR_FRAME: [u8; 3] = [36, 41, 51];
+const BAR_TRACK: [u8; 3] = [196, 190, 176];
+const HP_HIGH: [u8; 3] = [56, 190, 86];
+const HP_MID: [u8; 3] = [232, 176, 32];
+const HP_LOW: [u8; 3] = [232, 72, 64];
+const EXP: [u8; 3] = [64, 144, 240];
+const LABEL_TEXT: [u8; 3] = [255, 214, 80];
 /// Contribution counts where each whale stage starts (see `TulkunBiology::from_commits`).
 const STAGE_FLOORS: [u64; 5] = [0, 150, 500, 1200, 2500];
 
@@ -77,12 +86,69 @@ fn panel(
     }
 }
 
+/// A framed bar filled to `share`, its top row lighter for a bit of shine.
 fn bar(cv: &mut Canvas, (x0, y0, x1, y1): (f32, f32, f32, f32), share: f32, color: [u8; 3]) {
-    let split = x0 + (x1 - x0) * share.clamp(0.0, 1.0);
-    for y in y0 as i32..y1 as i32 {
-        for x in x0 as i32..x1 as i32 {
-            let c = if (x as f32) < split { color } else { TRACK };
+    let (x0, y0, x1, y1) = (x0 as i32, y0 as i32, x1 as i32, y1 as i32);
+    let split = x0 + 2 + ((x1 - x0 - 4) as f32 * share.clamp(0.0, 1.0)).round() as i32;
+    let shine = color.map(|c| c + (255 - c) / 2);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let edge = y < y0 + 2 || y >= y1 - 2 || x < x0 + 2 || x >= x1 - 2;
+            let c = if edge {
+                BAR_FRAME
+            } else if x >= split {
+                BAR_TRACK
+            } else if y < y0 + 4 {
+                shine
+            } else {
+                color
+            };
             cv.blend(x, y, c, 1.0);
+        }
+    }
+}
+
+/// A game-style panel: hard shadow, dark frame, colored inner rim, light card.
+fn card(cv: &mut Canvas, (x0, y0, x1, y1): (f32, f32, f32, f32), s: f32) {
+    let d = 5.0 * s;
+    panel(
+        cv,
+        (x0 + d, y0 + d, x1 + d, y1 + d),
+        10.0 * s,
+        0.0,
+        Some(SHADOW),
+        SHADOW,
+    );
+    panel(cv, (x0, y0, x1, y1), 10.0 * s, 4.0 * s, Some(CARD), FRAME);
+    let r = 4.0 * s;
+    panel(
+        cv,
+        (x0 + r, y0 + r, x1 - r, y1 - r),
+        7.0 * s,
+        2.0 * s,
+        None,
+        RIM,
+    );
+}
+
+/// A small dark tag with bright text, like a stat label.
+fn tag(cv: &mut Canvas, font: &Font, size: f32, x: f32, baseline: f32, text: &str) -> f32 {
+    let pad = size * 0.4;
+    let w = text_width(font, size, text) + pad * 2.0;
+    let (y0, y1) = (baseline - size * 0.95, baseline + size * 0.3);
+    panel(cv, (x, y0, x + w, y1), size * 0.35, 0.0, Some(FRAME), FRAME);
+    draw_text(cv, font, size, x + pad, baseline, text, LABEL_TEXT);
+    w
+}
+
+/// A right-pointing triangle cursor with its tip at `(x, y)`.
+fn cursor(cv: &mut Canvas, x: f32, y: f32, size: f32) {
+    for py in (y - size) as i32..=(y + size) as i32 {
+        for px in (x - size * 1.2) as i32..x as i32 {
+            let back = x - (px as f32 + 0.5);
+            if (py as f32 + 0.5 - y).abs() <= back / 1.2 {
+                cv.blend(px, py, FRAME, 1.0);
+            }
         }
     }
 }
@@ -136,27 +202,29 @@ fn draw_overlay(
         .max(snapshot.monthly_contributions);
     let (stage, exp) = stage_progress(effective);
 
-    // Status panel.
-    panel(
+    // Status panel: name and level, HP as days with contributions, EXP toward the next stage.
+    card(&mut cv, at(282.0, 360.0, 588.0, 470.0), s);
+    let name = fit(font, 19.0 * s, &name.to_uppercase(), 190.0 * s);
+    draw_text(&mut cv, font, 19.0 * s, 300.0 * s, 392.0 * s, &name, INK);
+    let lv_w = text_width(font, 19.0 * s, &stage.to_string());
+    draw_text(
         &mut cv,
-        at(290.0, 372.0, 590.0, 468.0),
-        8.0 * s,
-        3.0 * s,
-        Some(PANEL),
-        BORDER,
+        font,
+        19.0 * s,
+        568.0 * s - lv_w,
+        392.0 * s,
+        &stage.to_string(),
+        INK,
     );
-    let name = fit(font, 18.0 * s, &name.to_uppercase(), 200.0 * s);
-    draw_text(&mut cv, font, 18.0 * s, 306.0 * s, 398.0 * s, &name, TEXT);
     right(
         &mut cv,
         font,
-        15.0 * s,
-        574.0 * s,
-        398.0 * s,
-        &format!("Lv{stage}"),
-        TEXT,
+        12.0 * s,
+        566.0 * s - lv_w,
+        392.0 * s,
+        "LV",
+        INK_SOFT,
     );
-    draw_text(&mut cv, font, 12.0 * s, 306.0 * s, 422.0 * s, "HP", TITLE);
     let hp = snapshot.active_days as f32 / snapshot.window_days.max(1) as f32;
     let hp_color = if hp > 0.5 {
         HP_HIGH
@@ -165,61 +233,65 @@ fn draw_overlay(
     } else {
         HP_LOW
     };
-    bar(&mut cv, at(334.0, 412.0, 574.0, 421.0), hp, hp_color);
+    let tag_w = tag(&mut cv, font, 12.0 * s, 300.0 * s, 418.0 * s, "HP");
+    bar(
+        &mut cv,
+        ((300.0 + 6.0) * s + tag_w, 405.0 * s, 570.0 * s, 421.0 * s),
+        hp,
+        hp_color,
+    );
     let days = format!("{}/{}", snapshot.active_days, snapshot.window_days);
-    right(&mut cv, font, 14.0 * s, 574.0 * s, 442.0 * s, &days, TEXT);
-    draw_text(&mut cv, font, 10.0 * s, 306.0 * s, 459.0 * s, "EXP", MUTED);
-    bar(&mut cv, at(334.0, 453.0, 574.0, 458.0), exp, TITLE);
+    right(&mut cv, font, 16.0 * s, 570.0 * s, 442.0 * s, &days, INK);
+    let tag_w = tag(&mut cv, font, 10.0 * s, 300.0 * s, 456.0 * s, "EXP");
+    bar(
+        &mut cv,
+        ((300.0 + 6.0) * s + tag_w, 447.0 * s, 570.0 * s, 457.0 * s),
+        exp,
+        EXP,
+    );
 
     // Move panel: the repos, two by two, with the cursor on the selected one.
-    panel(
-        &mut cv,
-        at(10.0, 478.0, 440.0, 590.0),
-        8.0 * s,
-        3.0 * s,
-        Some(PANEL),
-        BORDER,
-    );
+    card(&mut cv, at(8.0, 482.0, 432.0, 588.0), s);
     for i in 0..4 {
         let (x, y) = (
-            (34.0 + 200.0 * (i % 2) as f32) * s,
-            (522.0 + 44.0 * (i / 2) as f32) * s,
+            (42.0 + 200.0 * (i % 2) as f32) * s,
+            (524.0 + 40.0 * (i / 2) as f32) * s,
         );
-        let label = snapshot
-            .top_repos
-            .get(i)
-            .map_or("-".to_owned(), |r| fit(font, 17.0 * s, &r.name, 176.0 * s));
-        draw_text(&mut cv, font, 17.0 * s, x, y, &label, TEXT);
+        let label = snapshot.top_repos.get(i).map_or("-".to_owned(), |r| {
+            fit(font, 18.0 * s, &r.name.to_uppercase(), 168.0 * s)
+        });
+        draw_text(&mut cv, font, 18.0 * s, x, y, &label, INK);
         if i == selected {
-            let box_ = (x - 12.0 * s, y - 24.0 * s, x + 186.0 * s, y + 11.0 * s);
-            panel(&mut cv, box_, 6.0 * s, 2.0 * s, None, TITLE);
+            cursor(&mut cv, x - 8.0 * s, y - 6.5 * s, 7.0 * s);
         }
     }
 
-    // PP and the selected repo's language.
-    panel(
-        &mut cv,
-        at(450.0, 478.0, 590.0, 590.0),
-        8.0 * s,
-        3.0 * s,
-        Some(PANEL),
-        BORDER,
-    );
-    draw_text(&mut cv, font, 14.0 * s, 466.0 * s, 522.0 * s, "PP", MUTED);
-    let pp = format!("{}/{}", snapshot.public_repos, snapshot.total_repos);
-    right(&mut cv, font, 17.0 * s, 574.0 * s, 522.0 * s, &pp, TEXT);
+    // Repo count and the selected repo's language.
+    card(&mut cv, at(444.0, 482.0, 588.0, 588.0), s);
+    tag(&mut cv, font, 12.0 * s, 462.0 * s, 522.0 * s, "REPOS");
+    let repos = format!("{}/{}", snapshot.public_repos, snapshot.total_repos);
+    right(&mut cv, font, 18.0 * s, 570.0 * s, 522.0 * s, &repos, INK);
     let (lang, color) = snapshot
         .top_repos
         .get(selected)
         .filter(|r| !r.language.is_empty())
-        .map_or(("-".to_owned(), MUTED), |r| {
+        .map_or(("-".to_owned(), INK_SOFT), |r| {
             (
-                r.language.clone(),
-                parse_hex_color(&r.hex_color).unwrap_or(TEXT),
+                r.language.to_uppercase(),
+                parse_hex_color(&r.hex_color).unwrap_or(INK),
             )
         });
-    let lang = fit(font, 15.0 * s, &lang, 108.0 * s);
-    draw_text(&mut cv, font, 15.0 * s, 466.0 * s, 566.0 * s, &lang, color);
+    let chip = 12.0 * s;
+    panel(
+        &mut cv,
+        (462.0 * s, 552.0 * s, 462.0 * s + chip, 552.0 * s + chip),
+        2.0 * s,
+        2.0 * s,
+        Some(color),
+        FRAME,
+    );
+    let lang = fit(font, 15.0 * s, &lang, 96.0 * s);
+    draw_text(&mut cv, font, 15.0 * s, 480.0 * s, 564.0 * s, &lang, INK);
 
     cv.px
 }
