@@ -57,13 +57,24 @@ fn stage_progress(contributions: u64) -> (usize, f32) {
     (stage, progress)
 }
 
-/// Fill a rounded rectangle, with a `border`-wide edge in `edge` when given, or only the edge
-/// when `fill` is `None`.
-#[allow(clippy::too_many_arguments)]
+/// Fill a rounded rectangle, with a `border`-wide edge in `edge`, or only the edge when `fill`
+/// is `None`.
 fn panel(
     cv: &mut Canvas,
-    (x0, y0, x1, y1): (f32, f32, f32, f32),
+    rect: (f32, f32, f32, f32),
     radius: f32,
+    border: f32,
+    fill: Option<[u8; 3]>,
+    edge: [u8; 3],
+) {
+    panel_corners(cv, rect, [radius; 4], border, fill, edge);
+}
+
+/// `panel` with its own radius per corner: top left, top right, bottom right, bottom left.
+fn panel_corners(
+    cv: &mut Canvas,
+    (x0, y0, x1, y1): (f32, f32, f32, f32),
+    radii: [f32; 4],
     border: f32,
     fill: Option<[u8; 3]>,
     edge: [u8; 3],
@@ -76,8 +87,15 @@ fn panel(
     );
     for y in y0.floor() as i32..y1.ceil() as i32 {
         for x in x0.floor() as i32..x1.ceil() as i32 {
-            let ax = (x as f32 + 0.5 - cx).abs() - (hw - radius);
-            let ay = (y as f32 + 0.5 - cy).abs() - (hh - radius);
+            let (fx, fy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+            let radius = match (fx < 0.0, fy < 0.0) {
+                (true, true) => radii[0],
+                (false, true) => radii[1],
+                (false, false) => radii[2],
+                (true, false) => radii[3],
+            };
+            let ax = fx.abs() - (hw - radius);
+            let ay = fy.abs() - (hh - radius);
             let sdf = ax.max(0.0).hypot(ay.max(0.0)) + ax.max(ay).min(0.0) - radius;
             if sdf > 0.0 {
                 continue;
@@ -137,23 +155,20 @@ fn capsule(
     }
 }
 
-/// A game-style panel: hard shadow, dark frame, colored inner rim, light card.
-fn card(cv: &mut Canvas, (x0, y0, x1, y1): (f32, f32, f32, f32), s: f32) {
+/// A game-style panel: hard shadow, dark frame, colored inner rim, light card. `corners` are
+/// the outer radii (top left, top right, bottom right, bottom left) in layout pixels.
+fn card(cv: &mut Canvas, (x0, y0, x1, y1): (f32, f32, f32, f32), s: f32, corners: [f32; 4]) {
     let d = 5.0 * s;
-    panel(
-        cv,
-        (x0 + d, y0 + d, x1 + d, y1 + d),
-        10.0 * s,
-        0.0,
-        Some(SHADOW),
-        SHADOW,
-    );
-    panel(cv, (x0, y0, x1, y1), 10.0 * s, 4.0 * s, Some(CARD), FRAME);
+    let outer = corners.map(|r| r * s);
+    let shadow = (x0 + d, y0 + d, x1 + d, y1 + d);
+    panel_corners(cv, shadow, outer, 0.0, Some(SHADOW), SHADOW);
+    panel_corners(cv, (x0, y0, x1, y1), outer, 4.0 * s, Some(CARD), FRAME);
     let r = 4.0 * s;
-    panel(
+    let inner = outer.map(|o| (o - r).max(0.0));
+    panel_corners(
         cv,
         (x0 + r, y0 + r, x1 - r, y1 - r),
-        7.0 * s,
+        inner,
         2.0 * s,
         None,
         RIM,
@@ -257,7 +272,12 @@ fn draw_overlay(
     let (stage, exp) = stage_progress(effective);
 
     // Status panel: name and level, HP as days with contributions, EXP toward the next stage.
-    card(&mut cv, at(282.0, 360.0, 588.0, 470.0), s);
+    card(
+        &mut cv,
+        at(282.0, 360.0, 588.0, 470.0),
+        s,
+        [22.0, 0.0, 22.0, 0.0],
+    );
     let name = fit(font, BIG * s, &name.to_uppercase(), 190.0 * s);
     draw_text(&mut cv, font, BIG * s, 300.0 * s, 394.0 * s, &name, INK);
     let level = stage.to_string();
@@ -280,12 +300,12 @@ fn draw_overlay(
     } else {
         HP_LOW
     };
-    // HP is half the card wide, right-aligned, with its numbers under it; EXP spans the card,
+    // HP spans three quarters of the card, right-aligned, with its numbers under it; EXP spans the card,
     // sitting on its bottom edge.
     capsule(
         &mut cv,
         font,
-        at(424.0, 406.0, 570.0, 422.0),
+        at(340.0, 406.0, 570.0, 422.0),
         "HP",
         hp,
         hp_color,
@@ -304,7 +324,7 @@ fn draw_overlay(
     );
 
     // Move panel: the repos, two by two, with the cursor on the selected one.
-    card(&mut cv, at(8.0, 482.0, 432.0, 588.0), s);
+    card(&mut cv, at(8.0, 482.0, 432.0, 588.0), s, [10.0; 4]);
     for i in 0..4 {
         let (x, y) = (
             (42.0 + 200.0 * (i % 2) as f32) * s,
@@ -320,7 +340,7 @@ fn draw_overlay(
     }
 
     // Repo count (public out of all) and the selected repo's language.
-    card(&mut cv, at(444.0, 482.0, 588.0, 588.0), s);
+    card(&mut cv, at(444.0, 482.0, 588.0, 588.0), s, [10.0; 4]);
     tag(&mut cv, font, SMALL * s, 462.0 * s, 512.0 * s, "REPOS");
     let repos = format!("{}/{}", snapshot.public_repos, snapshot.total_repos);
     right(&mut cv, font, BIG * s, 570.0 * s, 544.0 * s, &repos, INK);
