@@ -153,3 +153,45 @@ impl TulkunCoat {
         }
     }
 }
+
+/// The top view's five colors, one per top language in GitHub's own language colors: the
+/// body, glowing lines between body and pale, the pale parts, and two orca-style patches.
+#[derive(Clone, Debug)]
+pub struct TopCoat {
+    pub base: ShadeRamp,
+    pub tron: ShadeRamp,
+    pub pale: ShadeRamp,
+    pub orca_eye: ShadeRamp,
+    pub orca_saddle: ShadeRamp,
+}
+
+impl TopCoat {
+    /// Languages past the account's last fall back to `coat`'s colors.
+    pub fn new(snapshot: &AccountSnapshot, coat: &TulkunCoat) -> Self {
+        let lang = |i: usize, bias: f64, fallback: ShadeRamp| {
+            snapshot
+                .languages
+                .get(i)
+                .and_then(|l| parse_hex_color(&l.hex_color))
+                .map_or(fallback, |c| build_ramp_from_rgb(c, bias))
+        };
+        Self {
+            base: lang(0, 1.15, coat.armor),
+            tron: lang(1, 1.0, coat.crest_tip),
+            pale: lang(2, 1.0, coat.cream),
+            orca_eye: lang(3, 1.0, coat.crest_core),
+            orca_saddle: lang(4, 1.0, coat.belly),
+        }
+    }
+
+    /// The sprite's ramps recolored: the body in the base, white parts in the pale.
+    pub fn as_coat(&self) -> TulkunCoat {
+        TulkunCoat {
+            armor: self.base,
+            belly: self.base,
+            cream: self.pale,
+            crest_core: self.base,
+            crest_tip: self.pale,
+        }
+    }
+}

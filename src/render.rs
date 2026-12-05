@@ -4,7 +4,7 @@
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use crate::coat::{ShadeRamp, TulkunCoat};
+use crate::coat::{ShadeRamp, TopCoat, TulkunCoat};
 use crate::history::AccountSnapshot;
 use crate::swim::{select_behavior, swim_at, Course};
 
@@ -3073,6 +3073,8 @@ fn render_top_sprite(
         .total_contributions
         .max(snapshot.monthly_contributions);
     let bio = TulkunBiology::from_commits(effective_commits);
+    let top = TopCoat::new(snapshot, coat);
+    let coat = &top.as_coat();
 
     let mut min_x = f64::INFINITY;
     let mut max_x = f64::NEG_INFINITY;
@@ -3153,6 +3155,11 @@ fn render_top_sprite(
 
     let mut rgba_pixels = vec![[0_u8; 4]; (w * h) as usize];
     let is_calf = bio.maturity < 0.36;
+    let spine_len: f64 = g
+        .spine
+        .windows(2)
+        .map(|p| (p[1].x - p[0].x).hypot(p[1].y - p[0].y))
+        .sum();
 
     for py in 2..(h - 20) {
         for px in 2..(w - 2) {
@@ -3283,6 +3290,20 @@ fn render_top_sprite(
                     && b.lat_frac.abs() < 0.34
                     && (nf * (((b.u - 0.12) / 0.2).clamp(0.0, 1.0) * PI).sin()) > 0.48;
                 let mut ramp = &coat.armor;
+                // Orca-style patches: an oval behind each eye and a swept saddle behind the
+                // dorsal fins.
+                let side = b.lat_frac.abs();
+                let eye = ((b.u - 0.22) / 0.06).hypot((side - 0.55) / 0.2) <= 1.0;
+                let saddle = ((b.u - 0.64 - 0.1 * side) / 0.065).hypot(b.lat_frac / 0.85) <= 1.0;
+                if eye || saddle {
+                    let patch = if eye { &top.orca_eye } else { &top.orca_saddle };
+                    rgba_pixels[p_idx] = choose_shade(patch, 0.45 + 0.4 * ridge, px, py);
+                    continue;
+                }
+                if tron_circuit(b.u, b.lat_frac, b.active_r, spine_len) {
+                    rgba_pixels[p_idx] = top.tron[3];
+                    continue;
+                }
                 if b.u < 0.11 {
                     br *= 0.8;
                 } else if streak {
@@ -3356,12 +3377,89 @@ fn render_top_sprite(
         &fork_tail(&g, frame_index),
         tail_ramp,
     );
+    paint_tron_lines(&mut rgba_pixels, w, h, &top);
     apply_pixel_outline(&mut rgba_pixels, w, h);
 
     TulkunFrame {
         width: w,
         height: h,
         rgba_pixels,
+    }
+}
+
+/// Whether a body point is on the Tron-style circuit: a line down the middle, and on each side a
+/// lane that steps in and out at right angles, all one pixel wide. `u` runs head to tail and
+/// `lat_frac` across the body; `radius` and `spine_len` turn both into pixels.
+fn tron_circuit(u: f64, lat_frac: f64, radius: f64, spine_len: f64) -> bool {
+    const HALF_PX: f64 = 0.55;
+    let (start, end, step) = (0.14, 0.8, 0.11);
+    if !(start..end).contains(&u) {
+        return false;
+    }
+    let lane = |k: f64| if k.rem_euclid(2.0) < 1.0 { 0.3 } else { 0.62 };
+    let k = ((u - start) / step).floor();
+    let side = lat_frac.abs();
+    let on_lane = (side - lane(k)).abs() * radius < HALF_PX;
+    // The rung joining one lane step to the next: the nearer step boundary, past the first.
+    let jog_u = start + (((u - start) / step).round()) * step;
+    let on_jog = jog_u > start
+        && jog_u < end
+        && (u - jog_u).abs() * spine_len < HALF_PX
+        && (0.3..=0.62).contains(&side);
+    let on_center = u < 0.5 && side * radius < HALF_PX;
+    on_lane || on_jog || on_center
+}
+
+/// Glowing lines wherever the body meets a pale part: every other painted pixel touching one.
+fn paint_tron_lines(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32, top: &TopCoat) {
+    let pale = |p: [u8; 4]| top.pale.contains(&p);
+    let src = rgba_pixels.to_vec();
+    for py in 1..h - 1 {
+        for px in 1..w - 1 {
+            let idx = (py * w + px) as usize;
+            if src[idx][3] == 0 || pale(src[idx]) {
+                continue;
+            }
+            let touches = [idx - 1, idx + 1, idx - w as usize, idx + w as usize]
+                .iter()
+                .any(|&n| pale(src[n]));
+            if touches {
+                rgba_pixels[idx] = top.tron[3];
+            }
+        }
+    }
+    // Piping traced a few pixels inside the silhouette, over body, fins and tail alike.
+    const INSET: u32 = 3;
+    let n = (w * h) as usize;
+    let mut dist = vec![u32::MAX; n];
+    let mut queue = std::collections::VecDeque::new();
+    for (i, p) in src.iter().enumerate() {
+        if p[3] == 0 {
+            dist[i] = 0;
+            queue.push_back(i);
+        }
+    }
+    while let Some(i) = queue.pop_front() {
+        let (x, y) = (i as u32 % w, i as u32 / w);
+        for (nx, ny) in [
+            (x.wrapping_sub(1), y),
+            (x + 1, y),
+            (x, y.wrapping_sub(1)),
+            (x, y + 1),
+        ] {
+            if nx < w && ny < h {
+                let j = (ny * w + nx) as usize;
+                if dist[j] == u32::MAX {
+                    dist[j] = dist[i] + 1;
+                    queue.push_back(j);
+                }
+            }
+        }
+    }
+    for i in 0..n {
+        if dist[i] == INSET && top.base.contains(&src[i]) {
+            rgba_pixels[i] = top.tron[3];
+        }
     }
 }
 
