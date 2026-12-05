@@ -2696,6 +2696,9 @@ impl PaddleFin {
             let lobe = ((v + 1.0) * 2.0).fract() * 2.0 - 1.0;
             let hump = (1.0 - lobe * lobe).max(0.0).sqrt();
             let finger_len = self.reach - disc_o - disc_r;
+            if self.finger_gap(o, lat) {
+                return Some(false);
+            }
             if hump > 0.3 && o > rim - disc_r * 0.15 * hump && o <= rim + finger_len * hump {
                 return Some(true);
             }
@@ -2715,7 +2718,20 @@ impl PaddleFin {
         let ring = (rho - 0.6).abs() * px_per_rho < HALF_PX;
         let dot = rho * px_per_rho < 1.2;
         let stalk = o < disc_o - disc_r * 0.6 && lat.abs() < HALF_PX;
-        ring || dot || stalk
+        ring || dot || stalk || self.finger_gap(o, lat)
+    }
+
+    /// Whether a point is on a one-pixel line between two fingers, from the rim halfway out.
+    fn finger_gap(&self, o: f64, lat: f64) -> bool {
+        let (disc_o, disc_r, disc_half) = (self.reach * 0.55, self.reach * 0.3, self.end_half);
+        let v = lat / disc_half;
+        let rim = disc_o + disc_r * (1.0 - v * v).max(0.0).sqrt();
+        let finger_len = self.reach - disc_o - disc_r;
+        [-0.5, 0.0, 0.5]
+            .iter()
+            .any(|b| (v - b).abs() * disc_half < 0.55)
+            && o > rim - disc_r * 0.15
+            && o <= rim + finger_len * 0.55
     }
 
     fn outline_points(&self) -> Vec<(f64, f64)> {
