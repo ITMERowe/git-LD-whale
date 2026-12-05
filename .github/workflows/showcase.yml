@@ -20,3 +20,4 @@ jobs:
         with:
           name: LD Whale
           canon: "true"
+          full-hp: "true"

@@ -17,6 +17,9 @@ inputs:
   canon:
     description: Set to 'true' to color the whale with the fixed canon palette instead of your languages.
     default: "false"
+  full-hp:
+    description: Set to 'true' to draw the HP bar full, at 365/365, for a showcase.
+    default: "false"
   output-dir:
     description: Folder, relative to the workspace, that receives tulkun.gif and languages.webp.
     default: tulkun
@@ -58,10 +61,14 @@ runs:
         WHALE_NAME: ${{ inputs.name }}
         WHALE_OUTPUT_DIR: ${{ inputs.output-dir }}
         WHALE_CANON: ${{ inputs.canon }}
+        WHALE_FULL_HP: ${{ inputs.full-hp }}
       run: |
         name_flag=()
         if [ "$WHALE_CANON" = "true" ]; then
           name_flag+=(--canon)
+        fi
+        if [ "$WHALE_FULL_HP" = "true" ]; then
+          name_flag+=(--full-hp)
         fi
         if [ -n "$WHALE_NAME" ]; then
           name_flag+=(--name "$WHALE_NAME")

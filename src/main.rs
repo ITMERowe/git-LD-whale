@@ -2,7 +2,7 @@
 //!
 //! Commands:
 //! - `git-ld-whale collect <login> [--window annual|rolling] [--output snapshot.json]`
-//! - `git-ld-whale render <snapshot.json> [--output-dir tulkun] [--name NAME] [--canon]`
+//! - `git-ld-whale render <snapshot.json> [--output-dir tulkun] [--name NAME] [--canon] [--full-hp]`
 
 use std::env;
 use std::fs;
@@ -66,13 +66,15 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             let mut output_dir = PathBuf::from("tulkun");
             let mut name: Option<String> = None;
             let mut canon = false;
+            let mut full_hp = false;
             let mut i = 2;
             while i < args.len() {
                 match args[i].as_str() {
                     "--output-dir" | "-o" => output_dir = PathBuf::from(flag_value(args, i)?),
                     "--name" => name = Some(flag_value(args, i)?.to_owned()),
-                    "--canon" => {
-                        canon = true;
+                    "--canon" | "--full-hp" => {
+                        canon |= args[i] == "--canon";
+                        full_hp |= args[i] == "--full-hp";
                         i += 1;
                         continue;
                     }
@@ -82,8 +84,12 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             }
             let raw =
                 fs::read_to_string(snapshot_file).map_err(|e| format!("{snapshot_file}: {e}"))?;
-            let snapshot: AccountSnapshot =
+            let mut snapshot: AccountSnapshot =
                 serde_json::from_str(&raw).map_err(|e| format!("{snapshot_file}: {e}"))?;
+            if full_hp {
+                snapshot.window_days = 365;
+                snapshot.active_days = 365;
+            }
             render_to_directory(&snapshot, &output_dir, name.as_deref(), canon)
         }
         _ => Err(usage_text()),
@@ -140,6 +146,6 @@ fn render_to_directory(
 fn usage_text() -> String {
     "Usage:\n  \
      git-ld-whale collect <login> [--window annual|rolling] [--output snapshot.json]\n  \
-     git-ld-whale render <snapshot.json> [--output-dir tulkun] [--name NAME] [--canon]"
+     git-ld-whale render <snapshot.json> [--output-dir tulkun] [--name NAME] [--canon] [--full-hp]"
         .to_owned()
 }

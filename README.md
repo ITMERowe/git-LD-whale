@@ -103,6 +103,7 @@ The `href="#"` link stops GitHub from opening the GIF when it is clicked.
 | --- | --- | --- |
 | `name` | your login | Name in the battle menu |
 | `canon` | `false` | Set to `true` to use the canon palette instead of your languages |
+| `full-hp` | `false` | Set to `true` to draw the HP bar full, at 365/365. The whale at the top of this page uses it |
 | `window` | `annual` | `annual` resets on January 1st; `rolling` uses the last 365 days |
 | `login` | the repository owner | Account to draw |
 | `read-token` | none | A token used only for reading, so private repos can count. The built-in token only sees public ones |
