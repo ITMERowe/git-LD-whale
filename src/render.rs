@@ -2806,7 +2806,7 @@ struct SharkFin {
 /// gently with the swim.
 fn shark_fins(g: &TopScene, frame_index: u32) -> [SharkFin; 2] {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
-    let (x, y, r, _, _, tx, ty, _) = spine_frame_at(&g.spine, 0.45);
+    let (x, y, r, _, _, tx, ty, _) = spine_frame_at(&g.spine, 0.53);
     // The spine runs head to tail, so its tangent points back.
     let fwd = (-tx, -ty);
     let tilt_out = 40.0_f64.to_radians().sin();
@@ -3228,19 +3228,19 @@ fn render_top_sprite(
             let mut head_col = None;
 
             if g.crest_flare <= 0.18 || bio.maturity < 0.35 {
-                let nd = snout_nd(fwd, lat, g.mr * 0.08, g.mr * 0.2, g.mr * 0.55, g.mr * 0.52);
+                let nd = snout_nd(fwd, lat, 0.0, g.mr * 0.14, g.mr * 0.55, g.mr * 0.52);
                 if nd <= 1.0 && fwd >= -g.mr * 0.10 {
                     let spotted = smooth_noise(fwd * 0.22 + 3.0, lat * 0.22, 41) > 0.56;
                     let ramp = if spotted { &coat.cream } else { &coat.belly };
                     head_col = Some(choose_shade(ramp, 0.45 + 0.45 * (1.0 - nd * 0.65), px, py));
                 }
             } else {
-                let ncf = g.mr * 0.26;
+                let ncf = g.mr * 0.13;
                 let nd = snout_nd(
                     fwd,
                     lat,
                     ncf,
-                    g.nose_r * 0.34,
+                    g.nose_r * 0.24,
                     g.nose_r * 0.96,
                     g.nose_r * 0.82,
                 );
