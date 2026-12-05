@@ -11,7 +11,7 @@ A pixel-art whale for your GitHub profile README. It swims laps of a square pond
 
 ## What it shows
 
-**The whale**
+**The Legally Distinct Whale**
 
 Seen from above, it has a pointed snout, a pair of round paddle fins with four fingers each, two small dorsal fins on its shoulders, and a forked tail of four ribbons.
 
