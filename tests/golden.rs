@@ -38,6 +38,11 @@ fn demo_snapshot(commits: u64) -> AccountSnapshot {
                 repo_count: 6,
             },
         ],
+        top_repos: Vec::new(),
+        public_repos: 0,
+        total_repos: 0,
+        active_days: 0,
+        window_days: 0,
     }
 }
 
@@ -118,7 +123,7 @@ fn deterministic_golden_hash_for_still_png_and_share_card() {
 
     let swim_0 = render_swim_frame(&snap, &coat, CameraView::Side, 0);
     let swim_1 = render_swim_frame(&snap, &coat, CameraView::Side, 24);
-    let gif_bytes = encode_gif(&[swim_0, swim_1]).expect("encode_gif succeeds");
+    let gif_bytes = encode_gif(&[swim_0, swim_1], &[]).expect("encode_gif succeeds");
     assert!(gif_bytes.starts_with(b"GIF89a"));
 
     let card = render_share_card_frame(&snap, &coat, CameraView::Side);
@@ -140,7 +145,7 @@ fn deterministic_breach_portrait_rendering() {
 
     let f0 = render_swim_frame(&snap, &coat, CameraView::Breach, 0);
     let f1 = render_swim_frame(&snap, &coat, CameraView::Breach, 18);
-    let gif_bytes = encode_gif(&[f0, f1]).expect("encode_gif succeeds for breach");
+    let gif_bytes = encode_gif(&[f0, f1], &[]).expect("encode_gif succeeds for breach");
     assert!(gif_bytes.starts_with(b"GIF89a"));
 
     let card = render_share_card_frame(&snap, &coat, CameraView::Breach);

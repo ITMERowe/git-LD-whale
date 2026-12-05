@@ -2,8 +2,8 @@
 //!
 //! Commands:
 //! - `git-tulkun collect <login> [--window annual|rolling] [--output snapshot.json]`
-//! - `git-tulkun render <snapshot.json> [--output-dir tulkun] [--view side|dive|top|breach] [--canon]`
-//! - `git-tulkun demo [--commits 2800] [--output-dir tulkun] [--view side|dive|top|breach] [--canon]`
+//! - `git-tulkun render <snapshot.json> [--output-dir tulkun] [--view side|dive|top|breach] [--canon] [--name NAME]`
+//! - `git-tulkun demo [--commits 2800] [--output-dir tulkun] [--view side|dive|top|breach] [--canon] [--name NAME]`
 
 use std::env;
 use std::fs;
@@ -11,9 +11,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use chrono::NaiveDate;
+use git_tulkun::battle::render_battle_overlays;
 use git_tulkun::coat::TulkunCoat;
 use git_tulkun::collect::collect_account_snapshot_with_window;
-use git_tulkun::history::{AccountSnapshot, ContributionWindow, LanguageShare};
+use git_tulkun::history::{AccountSnapshot, ContributionWindow, LanguageShare, RepoCommits};
 use git_tulkun::hud::{render_hud, HUD_WIDTH};
 use git_tulkun::output::{
     encode_gif, encode_hud_webp, encode_preview_html, encode_share_card_webp, encode_webp,
@@ -81,6 +82,7 @@ fn run_cli(args: &[String]) -> Result<(), String> {
             let mut output_dir = PathBuf::from("tulkun");
             let mut view = CameraView::Side;
             let mut canon_only = false;
+            let mut name: Option<String> = None;
 
             let mut i = 2;
             while i < args.len() {
@@ -99,6 +101,11 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                         canon_only = true;
                         i += 1;
                     }
+                    "--name" => {
+                        let n = args.get(i + 1).ok_or("missing name after --name")?;
+                        name = Some(n.clone());
+                        i += 2;
+                    }
                     other => return Err(format!("unknown option `{other}`")),
                 }
             }
@@ -107,13 +114,14 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                 fs::read_to_string(snapshot_file).map_err(|e| format!("{snapshot_file}: {e}"))?;
             let snapshot: AccountSnapshot =
                 serde_json::from_str(&raw).map_err(|e| format!("{snapshot_file}: {e}"))?;
-            render_to_directory(&snapshot, &output_dir, view, canon_only)
+            render_to_directory(&snapshot, &output_dir, view, canon_only, name.as_deref())
         }
         "demo" => {
             let mut commits = 2800_u64;
             let mut output_dir = PathBuf::from("tulkun");
             let mut view = CameraView::Side;
             let mut canon_only = false;
+            let mut name: Option<String> = None;
 
             let mut i = 1;
             while i < args.len() {
@@ -136,6 +144,11 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                     "--canon" => {
                         canon_only = true;
                         i += 1;
+                    }
+                    "--name" => {
+                        let n = args.get(i + 1).ok_or("missing name after --name")?;
+                        name = Some(n.clone());
+                        i += 2;
                     }
                     other => return Err(format!("unknown option `{other}`")),
                 }
@@ -166,8 +179,32 @@ fn run_cli(args: &[String]) -> Result<(), String> {
                         repo_count: 5,
                     },
                 ],
+                top_repos: [
+                    ("tulkun", "Rust", "#dea584", 42),
+                    ("dashboard", "TypeScript", "#3178c6", 30),
+                    ("scripts", "Python", "#3572A5", 12),
+                    ("notes", "", "", 5),
+                ]
+                .into_iter()
+                .map(|(name, language, hex, commits)| RepoCommits {
+                    name: name.to_owned(),
+                    language: language.to_owned(),
+                    hex_color: hex.to_owned(),
+                    commits,
+                })
+                .collect(),
+                public_repos: 19,
+                total_repos: 30,
+                active_days: 210,
+                window_days: 305,
             };
-            render_to_directory(&demo_snapshot, &output_dir, view, canon_only)
+            render_to_directory(
+                &demo_snapshot,
+                &output_dir,
+                view,
+                canon_only,
+                name.as_deref(),
+            )
         }
         _ => Err(usage_text()),
     }
@@ -200,6 +237,7 @@ fn render_to_directory(
     output_dir: &Path,
     view: CameraView,
     canon_only: bool,
+    name: Option<&str>,
 ) -> Result<(), String> {
     let coat = TulkunCoat::from_snapshot(snapshot, canon_only);
     let swim_frames: Vec<TulkunFrame> = (0..view.loop_frame_count())
@@ -207,7 +245,18 @@ fn render_to_directory(
         .collect();
 
     let (native_w, native_h) = view.dimensions();
-    let gif_bytes = encode_gif(&swim_frames)?;
+    let overlays = if view == CameraView::Top {
+        let name = name.map_or_else(|| snapshot.login.clone(), str::to_owned);
+        render_battle_overlays(
+            snapshot,
+            &name,
+            native_w * EXPORT_SCALE,
+            native_h * EXPORT_SCALE,
+        )
+    } else {
+        Vec::new()
+    };
+    let gif_bytes = encode_gif(&swim_frames, &overlays)?;
     let webp_bytes = encode_webp(&render_still_frame(snapshot, &coat, view))?;
     let languages_bytes = encode_hud_webp(&render_hud(snapshot, HUD_WIDTH))?;
     let share_card_bytes = encode_share_card_webp(&render_share_card_frame(snapshot, &coat, view))?;
@@ -256,7 +305,7 @@ fn render_to_directory(
 fn usage_text() -> String {
     "Usage:\n  \
      git-tulkun collect <login> [--window annual|rolling] [--output snapshot.json]\n  \
-     git-tulkun render <snapshot.json> [--output-dir tulkun] [--view side|dive|top|breach] [--canon]\n  \
-     git-tulkun demo [--commits 2800] [--output-dir tulkun] [--view side|dive|top|breach] [--canon]"
+     git-tulkun render <snapshot.json> [--output-dir tulkun] [--view side|dive|top|breach] [--canon] [--name NAME]\n  \
+     git-tulkun demo [--commits 2800] [--output-dir tulkun] [--view side|dive|top|breach] [--canon] [--name NAME]"
         .to_owned()
 }

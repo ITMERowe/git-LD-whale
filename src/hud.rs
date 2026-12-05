@@ -9,17 +9,17 @@ use crate::history::AccountSnapshot;
 use crate::render::TulkunBiology;
 
 /// Inter (SIL Open Font License, see `assets/Inter-OFL.txt`).
-static FONT_BYTES: &[u8] = include_bytes!("../assets/Inter.ttf");
+pub(crate) static FONT_BYTES: &[u8] = include_bytes!("../assets/Inter.ttf");
 
 /// Size of the card in pixels.
 pub const HUD_WIDTH: u32 = 360;
 pub const HUD_HEIGHT: u32 = 142;
 
 const PAGE_BG: [u8; 3] = [13, 17, 23];
-const TITLE: [u8; 3] = [158, 124, 255];
-const TEXT: [u8; 3] = [201, 209, 217];
-const MUTED: [u8; 3] = [139, 148, 158];
-const TRACK: [u8; 3] = [48, 54, 61];
+pub(crate) const TITLE: [u8; 3] = [158, 124, 255];
+pub(crate) const TEXT: [u8; 3] = [201, 209, 217];
+pub(crate) const MUTED: [u8; 3] = [139, 148, 158];
+pub(crate) const TRACK: [u8; 3] = [48, 54, 61];
 const FALLBACK_LANG: [u8; 3] = [110, 118, 129];
 
 /// An RGBA strip; pixels with alpha 0 are transparent, every other pixel is fully opaque.
@@ -29,16 +29,16 @@ pub struct HudStrip {
     pub pixels: Vec<[u8; 4]>,
 }
 
-struct Canvas {
-    w: u32,
-    h: u32,
-    px: Vec<[u8; 4]>,
+pub(crate) struct Canvas {
+    pub(crate) w: u32,
+    pub(crate) h: u32,
+    pub(crate) px: Vec<[u8; 4]>,
 }
 
 impl Canvas {
     /// Blend `color` over the pixel with coverage `a` (0..=1). Coverage is snapped to eighths so
     /// antialiasing adds only a handful of colors to the 255-color GIF palette.
-    fn blend(&mut self, x: i32, y: i32, color: [u8; 3], a: f32) {
+    pub(crate) fn blend(&mut self, x: i32, y: i32, color: [u8; 3], a: f32) {
         if x < 0 || y < 0 || x as u32 >= self.w || y as u32 >= self.h {
             return;
         }
@@ -59,7 +59,14 @@ impl Canvas {
 }
 
 /// Fill the pixels from `(x0, y0)` up to (not including) `(x1, y1)`, colored by column.
-fn fill_rect(cv: &mut Canvas, x0: f32, y0: f32, x1: f32, y1: f32, color: impl Fn(f32) -> [u8; 3]) {
+pub(crate) fn fill_rect(
+    cv: &mut Canvas,
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+    color: impl Fn(f32) -> [u8; 3],
+) {
     for y in y0.round() as i32..y1.round() as i32 {
         for x in x0.round() as i32..x1.round() as i32 {
             cv.blend(x, y, color(x as f32 + 0.5), 1.0);
@@ -67,7 +74,13 @@ fn fill_rect(cv: &mut Canvas, x0: f32, y0: f32, x1: f32, y1: f32, color: impl Fn
     }
 }
 
-fn draw_text(
+pub(crate) fn text_width(font: &Font, size: f32, text: &str) -> f32 {
+    text.chars()
+        .map(|ch| font.metrics(ch, size).advance_width)
+        .sum()
+}
+
+pub(crate) fn draw_text(
     cv: &mut Canvas,
     font: &Font,
     size: f32,

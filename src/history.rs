@@ -25,6 +25,17 @@ pub struct LanguageShare {
     pub repo_count: u32,
 }
 
+/// A repository the user committed to in the window, with its main language.
+#[derive(Clone, Debug, Serialize, Deserialize, Eq, PartialEq)]
+pub struct RepoCommits {
+    pub name: String,
+    /// Primary language name, or empty when GitHub reports none.
+    pub language: String,
+    pub hex_color: String,
+    /// The user's commits to it in the window.
+    pub commits: u32,
+}
+
 /// One day of GitHub contribution activity.
 #[derive(Clone, Debug, Serialize, Deserialize, Eq, PartialEq)]
 pub struct ContributionDay {
@@ -48,6 +59,21 @@ pub struct AccountSnapshot {
     pub longest_streak: u32,
     /// Top languages ranked by repository share.
     pub languages: Vec<LanguageShare>,
+    /// Up to four repositories the user committed to most, most commits first.
+    #[serde(default)]
+    pub top_repos: Vec<RepoCommits>,
+    /// Public repositories the user owns.
+    #[serde(default)]
+    pub public_repos: u32,
+    /// All repositories the user owns that the collecting token can see.
+    #[serde(default)]
+    pub total_repos: u32,
+    /// Days with at least one contribution in the window.
+    #[serde(default)]
+    pub active_days: u32,
+    /// Days in the window so far.
+    #[serde(default)]
+    pub window_days: u32,
 }
 
 impl AccountSnapshot {
@@ -70,6 +96,27 @@ pub fn summarize_calendar(
 }
 
 /// Summarize daily contributions across `window` (`Annual` or `Rolling365`).
+/// Days with a contribution in the window up to `observed_on`, and how many days that window has
+/// had so far.
+pub fn active_days_window(
+    days: &[ContributionDay],
+    observed_on: NaiveDate,
+    window: ContributionWindow,
+) -> (u32, u32) {
+    let (start, elapsed) = match window {
+        ContributionWindow::Annual => (
+            observed_on - Duration::days(i64::from(observed_on.ordinal0())),
+            observed_on.ordinal(),
+        ),
+        ContributionWindow::Rolling365 => (observed_on - Duration::days(364), 365),
+    };
+    let active = days
+        .iter()
+        .filter(|d| d.count > 0 && d.date >= start && d.date <= observed_on)
+        .count() as u32;
+    (active, elapsed)
+}
+
 pub fn summarize_calendar_window(
     days: &[ContributionDay],
     observed_on: NaiveDate,

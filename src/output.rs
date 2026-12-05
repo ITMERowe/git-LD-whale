@@ -86,7 +86,9 @@ fn encode_scaled_rgba_webp(
 }
 
 /// Encode a seamless animated GIF at `2x` native resolution repeating forever at `FRAMES_PER_SECOND`.
-pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
+/// Overlays, when given, are export-size RGBA layers drawn over the frames, spread evenly over
+/// the loop: the first over the first share of frames, and so on.
+pub fn encode_gif(frames: &[TulkunFrame], overlays: &[Vec<[u8; 4]>]) -> Result<Vec<u8>, String> {
     if frames.is_empty() {
         return Err("GIF requires at least one frame".to_owned());
     }
@@ -101,7 +103,15 @@ pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
             .map_err(|e| e.to_string())?;
 
         for (frame_index, frame) in frames.iter().enumerate() {
-            let (_, _, pixels) = compose_export(frame);
+            let (_, _, mut pixels) = compose_export(frame);
+            if !overlays.is_empty() {
+                let overlay = &overlays[frame_index * overlays.len() / frames.len()];
+                for (p, o) in pixels.iter_mut().zip(overlay) {
+                    if o[3] != 0 {
+                        *p = *o;
+                    }
+                }
+            }
             let [box_left, box_top, box_width, box_height] = find_drawn_box(&pixels, out_w, out_h);
             let mut palette_indices: BTreeMap<[u8; 3], u8> = BTreeMap::new();
             let mut palette_channels = vec![0_u8; 3];
@@ -120,7 +130,7 @@ pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
                         palette_channels.extend([r, g, b]);
                         idx
                     } else {
-                        1
+                        nearest_palette_index(&palette_channels, [r, g, b])
                     };
                     indices.push(pal_idx);
                 }
@@ -143,6 +153,20 @@ pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
         }
     }
     Ok(gif_bytes)
+}
+
+/// The palette entry (past the transparent one) closest to `rgb`, for colors past the GIF limit.
+fn nearest_palette_index(palette_channels: &[u8], rgb: [u8; 3]) -> u8 {
+    palette_channels
+        .chunks(3)
+        .enumerate()
+        .skip(1)
+        .min_by_key(|(_, c)| {
+            (0..3)
+                .map(|i| (i32::from(c[i]) - i32::from(rgb[i])).pow(2))
+                .sum::<i32>()
+        })
+        .map_or(1, |(i, _)| i as u8)
 }
 
 fn find_drawn_box(pixels: &[[u8; 4]], w: u32, h: u32) -> [u32; 4] {

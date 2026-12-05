@@ -13,13 +13,20 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::{json, Value};
 
 use crate::history::{
-    rank_languages, summarize_calendar_window, AccountSnapshot, ContributionDay, ContributionWindow,
+    active_days_window, rank_languages, summarize_calendar_window, AccountSnapshot,
+    ContributionDay, ContributionWindow, RepoCommits,
 };
 
 const ACCOUNT_QUERY: &str = r#"
 query($login: String!) {
   user(login: $login) {
     databaseId
+    publicRepos: repositories(ownerAffiliations: OWNER, privacy: PUBLIC) {
+      totalCount
+    }
+    allRepos: repositories(ownerAffiliations: OWNER) {
+      totalCount
+    }
     repositories(first: 100, ownerAffiliations: OWNER, isFork: false, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
         primaryLanguage {
@@ -29,6 +36,18 @@ query($login: String!) {
       }
     }
     contributionsCollection {
+      commitContributionsByRepository(maxRepositories: 4) {
+        repository {
+          name
+          primaryLanguage {
+            name
+            color
+          }
+        }
+        contributions {
+          totalCount
+        }
+      }
       contributionCalendar {
         weeks {
           contributionDays {
@@ -176,6 +195,44 @@ fn parse_graphql_snapshot(
     let today: NaiveDate = DateTime::<Utc>::from(std::time::SystemTime::now()).date_naive();
     let (total_contributions, monthly_contributions, current_streak, longest_streak) =
         summarize_calendar_window(&days, today, window);
+    let (active_days, window_days) = active_days_window(&days, today, window);
+
+    let mut top_repos: Vec<RepoCommits> = user
+        .get("contributionsCollection")
+        .and_then(|c| c.get("commitContributionsByRepository"))
+        .and_then(Value::as_array)
+        .map_or_else(Vec::new, |entries| {
+            entries
+                .iter()
+                .filter_map(|e| {
+                    let repo = e.get("repository")?;
+                    let lang = repo.get("primaryLanguage").filter(|l| !l.is_null());
+                    let lang_str = |key: &str| {
+                        lang.and_then(|l| l.get(key))
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_owned()
+                    };
+                    Some(RepoCommits {
+                        name: repo.get("name")?.as_str()?.to_owned(),
+                        language: lang_str("name"),
+                        hex_color: lang_str("color"),
+                        commits: e
+                            .get("contributions")
+                            .and_then(|c| c.get("totalCount"))
+                            .and_then(Value::as_u64)
+                            .unwrap_or(0) as u32,
+                    })
+                })
+                .collect()
+        });
+    top_repos.sort_by_key(|r| std::cmp::Reverse(r.commits));
+    let repo_total = |key: &str| {
+        user.get(key)
+            .and_then(|r| r.get("totalCount"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as u32
+    };
 
     Ok(AccountSnapshot {
         login: login.to_owned(),
@@ -186,6 +243,11 @@ fn parse_graphql_snapshot(
         current_streak,
         longest_streak,
         languages: rank_languages(lang_counts),
+        top_repos,
+        active_days,
+        window_days,
+        public_repos: repo_total("publicRepos"),
+        total_repos: repo_total("allRepos"),
     })
 }
 
@@ -255,6 +317,7 @@ fn fetch_public_rest_snapshot(
     let today: NaiveDate = DateTime::<Utc>::from(std::time::SystemTime::now()).date_naive();
     let (total_contributions, monthly_contributions, current_streak, longest_streak) =
         summarize_calendar_window(&days, today, window);
+    let (active_days, window_days) = active_days_window(&days, today, window);
 
     Ok(AccountSnapshot {
         login: login.to_owned(),
@@ -265,6 +328,18 @@ fn fetch_public_rest_snapshot(
         current_streak,
         longest_streak,
         languages: rank_languages(lang_counts),
+        top_repos: Vec::new(),
+        active_days,
+        window_days,
+        // Without a token only public repositories are visible.
+        public_repos: user_json
+            .get("public_repos")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as u32,
+        total_repos: user_json
+            .get("public_repos")
+            .and_then(Value::as_u64)
+            .unwrap_or(0) as u32,
     })
 }
 

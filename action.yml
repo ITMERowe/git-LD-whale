@@ -17,6 +17,9 @@ inputs:
   canon:
     description: Set to 'true' to use canon Pandoran colors instead of GitHub language colors.
     default: "false"
+  name:
+    description: Name shown in the top view's battle menu. Defaults to the GitHub login.
+    default: ''
   output-dir:
     description: Folder, relative to the workspace, that receives tulkun.gif, tulkun.webp, share-card.webp, and languages.webp.
     default: tulkun
@@ -82,15 +85,19 @@ runs:
       env:
         TULKUN_VIEW: ${{ inputs.view }}
         TULKUN_CANON: ${{ inputs.canon }}
+        TULKUN_NAME: ${{ inputs.name }}
         TULKUN_OUTPUT_DIR: ${{ inputs.output-dir }}
       run: |
-        extra_flags=""
+        extra_flags=()
         if [ "$TULKUN_CANON" = "true" ]; then
-          extra_flags="--canon"
+          extra_flags+=(--canon)
+        fi
+        if [ -n "$TULKUN_NAME" ]; then
+          extra_flags+=(--name "$TULKUN_NAME")
         fi
         git-tulkun render "$RUNNER_TEMP/tulkun-snapshot.json" \
           --output-dir "$TULKUN_OUTPUT_DIR" \
-          --view "$TULKUN_VIEW" $extra_flags
+          --view "$TULKUN_VIEW" "${extra_flags[@]}"
 
     - name: Commit and push generated Tulkun assets
       if: inputs.commit == 'true'
