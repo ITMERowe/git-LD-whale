@@ -108,8 +108,8 @@ fn deterministic_golden_hash_for_still_png_and_share_card() {
     let frame_b = render_still_frame(&snap, &coat, CameraView::Side);
     assert_eq!(frame_a, frame_b);
 
-    let webp_a = encode_webp(&frame_a, None).expect("encode_webp succeeds");
-    let webp_b = encode_webp(&frame_b, None).expect("encode_webp succeeds");
+    let webp_a = encode_webp(&frame_a).expect("encode_webp succeeds");
+    let webp_b = encode_webp(&frame_b).expect("encode_webp succeeds");
     assert_eq!(fnv1a_64(&webp_a), fnv1a_64(&webp_b));
     assert!(webp_a.len() >= 12 && &webp_a[0..4] == b"RIFF" && &webp_a[8..12] == b"WEBP");
     let rgba_hash = fnv1a_64(frame_a.as_rgba_bytes());
@@ -118,7 +118,7 @@ fn deterministic_golden_hash_for_still_png_and_share_card() {
 
     let swim_0 = render_swim_frame(&snap, &coat, CameraView::Side, 0);
     let swim_1 = render_swim_frame(&snap, &coat, CameraView::Side, 24);
-    let gif_bytes = encode_gif(&[swim_0, swim_1], None).expect("encode_gif succeeds");
+    let gif_bytes = encode_gif(&[swim_0, swim_1]).expect("encode_gif succeeds");
     assert!(gif_bytes.starts_with(b"GIF89a"));
 
     let card = render_share_card_frame(&snap, &coat, CameraView::Side);
@@ -140,7 +140,7 @@ fn deterministic_breach_portrait_rendering() {
 
     let f0 = render_swim_frame(&snap, &coat, CameraView::Breach, 0);
     let f1 = render_swim_frame(&snap, &coat, CameraView::Breach, 18);
-    let gif_bytes = encode_gif(&[f0, f1], None).expect("encode_gif succeeds for breach");
+    let gif_bytes = encode_gif(&[f0, f1]).expect("encode_gif succeeds for breach");
     assert!(gif_bytes.starts_with(b"GIF89a"));
 
     let card = render_share_card_frame(&snap, &coat, CameraView::Breach);

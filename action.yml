@@ -18,7 +18,7 @@ inputs:
     description: Set to 'true' to use canon Pandoran colors instead of GitHub language colors.
     default: "false"
   output-dir:
-    description: Folder, relative to the workspace, that receives tulkun.gif, tulkun.webp, and share-card.webp.
+    description: Folder, relative to the workspace, that receives tulkun.gif, tulkun.webp, share-card.webp, and languages.webp.
     default: tulkun
   commit:
     description: Set to 'true' to automatically commit and push the generated images.
@@ -106,19 +106,19 @@ runs:
         if [ -d .git ] && [ "${GITHUB_REF_NAME:-}" = "$TULKUN_BRANCH" ]; then
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$TULKUN_OUTPUT_DIR/tulkun.gif" "$TULKUN_OUTPUT_DIR/tulkun.webp" "$TULKUN_OUTPUT_DIR/share-card.webp"
+          git add "$TULKUN_OUTPUT_DIR/tulkun.gif" "$TULKUN_OUTPUT_DIR/tulkun.webp" "$TULKUN_OUTPUT_DIR/share-card.webp" "$TULKUN_OUTPUT_DIR/languages.webp"
           git diff --cached --quiet || (git commit -m "chore: update Tulkun" && git push "$remote_url" "HEAD:$TULKUN_BRANCH")
         else
           work_dir="$RUNNER_TEMP/tulkun-publish"
           rm -rf "$work_dir"
           mkdir -p "$work_dir/$TULKUN_OUTPUT_DIR"
-          cp "$TULKUN_OUTPUT_DIR/tulkun.gif" "$TULKUN_OUTPUT_DIR/tulkun.webp" "$TULKUN_OUTPUT_DIR/share-card.webp" "$work_dir/$TULKUN_OUTPUT_DIR/"
+          cp "$TULKUN_OUTPUT_DIR/tulkun.gif" "$TULKUN_OUTPUT_DIR/tulkun.webp" "$TULKUN_OUTPUT_DIR/share-card.webp" "$TULKUN_OUTPUT_DIR/languages.webp" "$work_dir/$TULKUN_OUTPUT_DIR/"
           cd "$work_dir"
           git init -q
           git checkout -q --orphan "$TULKUN_BRANCH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$TULKUN_OUTPUT_DIR/tulkun.gif" "$TULKUN_OUTPUT_DIR/tulkun.webp" "$TULKUN_OUTPUT_DIR/share-card.webp"
+          git add "$TULKUN_OUTPUT_DIR/tulkun.gif" "$TULKUN_OUTPUT_DIR/tulkun.webp" "$TULKUN_OUTPUT_DIR/share-card.webp" "$TULKUN_OUTPUT_DIR/languages.webp"
           git commit -q -m "chore: update Tulkun"
           git push -f "$remote_url" "$TULKUN_BRANCH:$TULKUN_BRANCH"
         fi

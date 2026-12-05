@@ -1,6 +1,6 @@
-//! Smooth-font stats strip drawn under the whale at export resolution, on a transparent
-//! background: a "Languages by repo count"
-//! block (title, share bar, legend for the top 3 languages) plus the stage and contribution count.
+//! Smooth-font stats card, its own image beside the whale, on a transparent background: a
+//! "Languages by repo count" block (title, share bar, legend for the top 3 languages) plus the
+//! stage and contribution count.
 
 use fontdue::{Font, FontSettings};
 
@@ -11,10 +11,9 @@ use crate::render::TulkunBiology;
 /// Inter (SIL Open Font License, see `assets/Inter-OFL.txt`).
 static FONT_BYTES: &[u8] = include_bytes!("../assets/Inter.ttf");
 
-/// Height of the strip in exported pixels.
-pub const HUD_HEIGHT: u32 = 108;
-/// Exported rows cut off the bottom of each frame: the band the whale is laid out to stay out of.
-pub const HUD_CROP: u32 = 40;
+/// Size of the card in pixels.
+pub const HUD_WIDTH: u32 = 400;
+pub const HUD_HEIGHT: u32 = 132;
 
 const PAGE_BG: [u8; 3] = [13, 17, 23];
 const TITLE: [u8; 3] = [158, 124, 255];
@@ -66,12 +65,6 @@ fn fill_rect(cv: &mut Canvas, x0: f32, y0: f32, x1: f32, y1: f32, color: impl Fn
             cv.blend(x, y, color(x as f32 + 0.5), 1.0);
         }
     }
-}
-
-fn text_width(font: &Font, size: f32, text: &str) -> f32 {
-    text.chars()
-        .map(|ch| font.metrics(ch, size).advance_width)
-        .sum()
 }
 
 fn draw_text(
@@ -179,16 +172,20 @@ pub fn render_hud(snapshot: &AccountSnapshot, width: u32) -> HudStrip {
         );
     }
 
-    // Stage and contributions, right-aligned beside the legend.
+    // Stage and contributions on a line under the legend.
     let effective = snapshot
         .total_contributions
         .max(snapshot.monthly_contributions);
     let stage = title_case(TulkunBiology::from_commits(effective).hud_stage_label());
-    let count = format!("{effective} contributions");
-    for (text, baseline, color) in [(stage.as_str(), 76.0, TEXT), (count.as_str(), 98.0, MUTED)] {
-        let x = width as f32 - pad - text_width(&font, legend_size, text);
-        draw_text(&mut cv, &font, legend_size, x, baseline, text, color);
-    }
+    draw_text(
+        &mut cv,
+        &font,
+        legend_size,
+        pad,
+        124.0,
+        &format!("{stage} \u{b7} {effective} contributions"),
+        MUTED,
+    );
 
     HudStrip {
         width,

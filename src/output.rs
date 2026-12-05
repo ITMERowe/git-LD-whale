@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use image::codecs::webp::WebPEncoder;
 use image::{ExtendedColorType, ImageEncoder};
 
-use crate::hud::{HudStrip, HUD_CROP};
+use crate::hud::HudStrip;
 use crate::render::{
     TulkunFrame, FRAMES_PER_SECOND, FRAME_HEIGHT_PIXELS, FRAME_WIDTH_PIXELS,
     SHARE_CARD_HEIGHT_PIXELS, SHARE_CARD_WIDTH_PIXELS,
@@ -28,30 +28,26 @@ const GIF_TRANSPARENT_INDEX: u8 = 0;
 
 /// Encode a static lossless WebP (preserving full RGBA transparency) by repeating each native pixel
 /// `EXPORT_SCALE` times in X and Y.
-pub fn encode_webp(frame: &TulkunFrame, hud: Option<&HudStrip>) -> Result<Vec<u8>, String> {
-    let (w, h, pixels) = compose_export(frame, hud);
+pub fn encode_webp(frame: &TulkunFrame) -> Result<Vec<u8>, String> {
+    let (w, h, pixels) = compose_export(frame);
     encode_scaled_rgba_webp(&pixels, w, h, 1)
 }
 
-/// Scale a frame by `EXPORT_SCALE`; with a stats strip, trim the empty band at the bottom of the
-/// frame and append the strip below it.
-pub fn compose_export(frame: &TulkunFrame, hud: Option<&HudStrip>) -> (u32, u32, Vec<[u8; 4]>) {
+/// Encode the stats card as a lossless WebP.
+pub fn encode_hud_webp(hud: &HudStrip) -> Result<Vec<u8>, String> {
+    encode_scaled_rgba_webp(&hud.pixels, hud.width, hud.height, 1)
+}
+
+/// Scale a frame by `EXPORT_SCALE`.
+pub fn compose_export(frame: &TulkunFrame) -> (u32, u32, Vec<[u8; 4]>) {
     let out_w = frame.width * EXPORT_SCALE;
-    let frame_h = frame.height * EXPORT_SCALE - hud.map_or(0, |_| HUD_CROP);
-    let out_h = frame_h + hud.map_or(0, |s| s.height);
+    let out_h = frame.height * EXPORT_SCALE;
     let mut pixels = vec![[0_u8; 4]; (out_w * out_h) as usize];
-    for y in 0..frame_h {
+    for y in 0..out_h {
         for x in 0..out_w {
             pixels[(y * out_w + x) as usize] =
                 frame.rgba_pixels[((y / EXPORT_SCALE) * frame.width + x / EXPORT_SCALE) as usize];
         }
-    }
-    if let Some(strip) = hud {
-        assert_eq!(
-            strip.width, out_w,
-            "stats strip must match the export width"
-        );
-        pixels[(frame_h * out_w) as usize..].copy_from_slice(&strip.pixels);
     }
     (out_w, out_h, pixels)
 }
@@ -89,14 +85,13 @@ fn encode_scaled_rgba_webp(
     Ok(webp_bytes)
 }
 
-/// Encode a seamless animated GIF at `2x` native resolution repeating forever at `FRAMES_PER_SECOND`,
-/// with the stats strip under every frame when one is given.
-pub fn encode_gif(frames: &[TulkunFrame], hud: Option<&HudStrip>) -> Result<Vec<u8>, String> {
+/// Encode a seamless animated GIF at `2x` native resolution repeating forever at `FRAMES_PER_SECOND`.
+pub fn encode_gif(frames: &[TulkunFrame]) -> Result<Vec<u8>, String> {
     if frames.is_empty() {
         return Err("GIF requires at least one frame".to_owned());
     }
 
-    let (out_w, out_h, _) = compose_export(&frames[0], hud);
+    let (out_w, out_h, _) = compose_export(&frames[0]);
     let mut gif_bytes = Vec::new();
     {
         let mut encoder = gif::Encoder::new(&mut gif_bytes, out_w as u16, out_h as u16, &[])
@@ -106,7 +101,7 @@ pub fn encode_gif(frames: &[TulkunFrame], hud: Option<&HudStrip>) -> Result<Vec<
             .map_err(|e| e.to_string())?;
 
         for (frame_index, frame) in frames.iter().enumerate() {
-            let (_, _, pixels) = compose_export(frame, hud);
+            let (_, _, pixels) = compose_export(frame);
             let [box_left, box_top, box_width, box_height] = find_drawn_box(&pixels, out_w, out_h);
             let mut palette_indices: BTreeMap<[u8; 3], u8> = BTreeMap::new();
             let mut palette_channels = vec![0_u8; 3];
