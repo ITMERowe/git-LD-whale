@@ -15,15 +15,7 @@ A pixel-art whale for your GitHub profile README. It swims laps of a square pond
 
 Seen from above, it has a pointed snout, a pair of round paddle fins with four fingers each, two small dorsal fins on its shoulders, and a forked tail of four ribbons.
 
-- **Size** grows with your contributions through five stages, which also set its level in the battle menu. With the default `annual` window it starts over on January 1st.
-
-  | Stage | Contributions |
-  | --- | --- |
-  | 1 | 0 to 149 |
-  | 2 | 150 to 499 |
-  | 3 | 500 to 1,199 |
-  | 4 | 1,200 to 2,499 |
-  | 5 | 2,500 and up |
+- **Size** grows with your contributions, reaching full size at about 2,800. With the default `annual` window it starts over on January 1st.
 
 - **Colors** come from your top 5 languages, in GitHub's own language colors:
   1. the body
@@ -48,12 +40,22 @@ Seen from above, it has a pointed snout, a pair of round paddle fins with four f
 | On screen | Meaning |
 | --- | --- |
 | Name | The `name` input, or your login |
-| LV | The whale's stage, 1 to 5 |
+| LV | Your level, 1 to 100, from your contributions (see below) |
 | HP | Days with at least one contribution, out of the days so far this year |
-| EXP | Progress toward the next stage |
+| EXP | Progress toward the next level |
 | Moves | The 4 repos you committed to most; the cursor steps through them |
 | COMMITS | Commits on the selected repo's default branch |
 | Bottom right | The selected repo's main language |
+
+Each level starts at level³ ÷ 8 contributions, rounded, so levels come quickly at first and slow down later. Some steps along the way:
+
+| Level | Contributions |
+| --- | --- |
+| 1 | 0 |
+| 25 | 1,953 |
+| 50 | 15,625 |
+| 75 | 52,734 |
+| 100 | 125,000 |
 
 **The languages card** shows your top 5 languages by how many of your repos use each, as a bar and a legend.
 

@@ -1,6 +1,6 @@
 //! A battle-menu overlay over the bottom of the top-view whale, so the whale swims behind it:
-//! a status panel (name, level as the whale's stage, HP as days with contributions, EXP toward
-//! the next stage) and a move panel listing the repos committed to most. The cursor steps
+//! a status panel (name, level from contributions, HP as days with contributions, EXP toward
+//! the next level) and a move panel listing the repos committed to most. The cursor steps
 //! through the moves; beside them are the selected repo's commit count and language.
 
 use fontdue::{Font, FontSettings};
@@ -28,8 +28,13 @@ const HP_MID: [u8; 3] = [232, 176, 32];
 const HP_LOW: [u8; 3] = [232, 72, 64];
 const EXP: [u8; 3] = [64, 144, 240];
 const LABEL_TEXT: [u8; 3] = [255, 214, 80];
-/// Contribution counts where each whale stage starts (see `TulkunBiology::from_commits`).
-const STAGE_FLOORS: [u64; 5] = [0, 150, 500, 1200, 2500];
+/// The highest level.
+const MAX_LEVEL: u64 = 100;
+
+/// Contributions where `level` starts: level³ / 8, rounded (0, 1, 3, 8, 16, ... 125,000).
+fn level_floor(level: u64) -> u64 {
+    (level.pow(3) + 4) / 8
+}
 
 /// One overlay per cursor position (one per move, at least one), each a full `w` x `h` RGBA
 /// frame at export size whose transparent pixels let the whale show through.
@@ -46,14 +51,19 @@ pub fn render_battle_overlays(
         .collect()
 }
 
-/// The whale's stage (1 to 5) and how far it is toward the next one, from 0 to 1.
-fn stage_progress(contributions: u64) -> (usize, f32) {
-    let stage = STAGE_FLOORS.iter().filter(|&&f| contributions >= f).count();
-    let progress = STAGE_FLOORS.get(stage).map_or(1.0, |&next| {
-        let floor = STAGE_FLOORS[stage - 1];
-        (contributions - floor) as f32 / (next - floor) as f32
-    });
-    (stage, progress)
+/// The level (1 to 100) and how far it is toward the next one, from 0 to 1.
+fn level_progress(contributions: u64) -> (u64, f32) {
+    let level = (1..=MAX_LEVEL)
+        .take_while(|&l| level_floor(l) <= contributions)
+        .count() as u64;
+    if level == MAX_LEVEL {
+        return (level, 1.0);
+    }
+    let (floor, next) = (level_floor(level), level_floor(level + 1));
+    (
+        level,
+        (contributions - floor) as f32 / (next - floor) as f32,
+    )
 }
 
 /// Fill a rounded rectangle, with a `border`-wide edge in `edge`, or only the edge when `fill`
@@ -276,19 +286,21 @@ fn draw_overlay(
     let effective = snapshot
         .total_contributions
         .max(snapshot.monthly_contributions);
-    let (stage, exp) = stage_progress(effective);
+    let (level, exp) = level_progress(effective);
 
-    // Status panel: name and level, HP as days with contributions, EXP toward the next stage.
+    // Status panel: name and level, HP as days with contributions, EXP toward the next level.
     card(
         &mut cv,
         at(328.0, 376.0, 588.0, 470.0),
         s,
         [19.0, 0.0, 19.0, 0.0],
     );
-    let name = fit(font, BIG * s, &name.to_uppercase(), 160.0 * s);
-    draw_text(&mut cv, font, BIG * s, 346.0 * s, 406.0 * s, &name, INK);
-    let level = stage.to_string();
+    let level = level.to_string();
     let lv_w = text_width(font, BIG * s, &level);
+    // The name gets whatever the level and its "LV" label leave, with a small gap.
+    let name_room = 568.0 * s - lv_w - text_width(font, SMALL * s, "LV") - 8.0 * s - 346.0 * s;
+    let name = fit(font, BIG * s, &name.to_uppercase(), name_room);
+    draw_text(&mut cv, font, BIG * s, 346.0 * s, 406.0 * s, &name, INK);
     right(&mut cv, font, BIG * s, 570.0 * s, 406.0 * s, &level, INK);
     right(
         &mut cv,
@@ -381,13 +393,16 @@ fn draw_overlay(
 
 #[cfg(test)]
 mod tests {
-    use super::stage_progress;
+    use super::level_progress;
 
     #[test]
-    fn stages_follow_the_whale() {
-        assert_eq!(stage_progress(0), (1, 0.0));
-        assert_eq!(stage_progress(500).0, 3);
-        assert!((stage_progress(850).1 - 0.5).abs() < 1e-6);
-        assert_eq!(stage_progress(9000), (5, 1.0));
+    fn levels_follow_the_cube_curve() {
+        assert_eq!(level_progress(0), (1, 0.0));
+        assert_eq!(level_progress(1), (2, 0.0));
+        assert_eq!(level_progress(2), (2, 0.5));
+        assert_eq!(level_progress(1000).0, 20);
+        assert_eq!(level_progress(9000).0, 41);
+        assert_eq!(level_progress(125_000), (100, 1.0));
+        assert_eq!(level_progress(u64::MAX >> 4), (100, 1.0));
     }
 }
