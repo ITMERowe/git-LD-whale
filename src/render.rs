@@ -21,14 +21,14 @@ pub const FRAMES_PER_SECOND: u32 = 25;
 /// Total frames in one seamless deep-ocean swimming loop (75 frames = 3.0 seconds at 25 FPS).
 pub const LOOP_FRAME_COUNT: u32 = 75;
 /// Native square pond for `CameraView::Top`, plus the 20 rows the stats strip trims off.
-pub const TOP_POND_PIXELS: u32 = 240;
+pub const TOP_POND_PIXELS: u32 = 280;
 /// The top view's loop: three of the 75-frame body waves, nine seconds, room for a koi lap.
 pub const TOP_LOOP_FRAME_COUNT: u32 = LOOP_FRAME_COUNT * 3;
 /// Lap radius of the top-view pond, in native pixels.
-const TOP_LAP_RADIUS: f64 = 72.0;
+const TOP_LAP_RADIUS: f64 = 82.0;
 /// Canvas the top-view whale is drawn on before it is bent onto its lap; the fit leaves the
 /// whale at most 150px long.
-const TOP_SPRITE_SIZE: (u32, u32) = (178, 140);
+const TOP_SPRITE_SIZE: (u32, u32) = (178, 180);
 /// The top-view body's length as a share of the other views', so its fins and tail look larger.
 const TOP_BODY_SHARE: f64 = 0.8;
 /// Deep water the top view tints toward with depth.
@@ -2579,13 +2579,13 @@ fn paint_fork_tail(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32, tail: &ForkTail,
 }
 
 /// Normalized distance inside the top-view snout: 1 on its edge. Behind `center` it is an
-/// ellipse; ahead of it the sides curve in to a blunt point `front_len` ahead.
+/// ellipse; ahead of it the sides run straight in to a point `front_len` ahead.
 fn snout_nd(fwd: f64, lat: f64, center: f64, front_len: f64, back_len: f64, half_w: f64) -> f64 {
     let f = fwd - center;
     if f <= 0.0 {
         (f / back_len).hypot(lat / half_w)
     } else {
-        (lat / half_w).powf(1.4) + f / front_len
+        lat / half_w + f / front_len
     }
 }
 
@@ -2624,6 +2624,10 @@ struct PaddleFin {
 fn paddle_fins(g: &TopScene, frame_index: u32) -> [PaddleFin; 2] {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let (x, y, r, _, _, tx, ty, _) = spine_frame_at(&g.spine, 0.35);
+    // The paddle is a little wider than the body at its widest, and the whole fin scales with
+    // it: in `hit` the paddle's radius is 0.27 of the reach.
+    let mid_r = spine_frame_at(&g.spine, 0.42).2;
+    let end_half = mid_r * 1.1;
     // The spine runs head to tail, so its tangent points back.
     let fwd = (-tx, -ty);
     [-1.0_f64, 1.0].map(|side| {
@@ -2633,9 +2637,9 @@ fn paddle_fins(g: &TopScene, frame_index: u32) -> [PaddleFin; 2] {
             root: (x + out.0 * r * 0.7, y + out.1 * r * 0.7),
             fwd,
             out,
-            reach: g.mr * 2.5,
+            reach: end_half / 0.27,
             root_half: g.mr * 0.2,
-            end_half: g.mr * 0.72,
+            end_half,
             sweep: g.mr * (0.75 + 0.3 * beat),
         }
     })
@@ -2826,11 +2830,24 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
     let mut spine = Vec::with_capacity(39);
     for i in 0..=38 {
         let u = i as f64 / 38.0;
-        // A shorter body than the other views, widened through the middle.
-        let x = (0.46 - u) * bl * TOP_BODY_SHARE;
+        // A shorter body than the other views, a touch slimmer through the middle.
+        // The head's front (u below 0.14) is drawn compressed, for a short snout.
+        let u_pos = if u < 0.14 {
+            0.14 - (0.14 - u) * 0.55
+        } else {
+            u
+        };
+        let x = (0.46 - u_pos) * bl * TOP_BODY_SHARE;
         let y = (u * 4.4 - phase).sin() * mr * (0.28 + 0.64 * smooth_band(0.02, 0.92, u));
-        let girth = 1.0 + 0.2 * (-((u - 0.42) / 0.18).powi(2)).exp();
-        spine.push(pt_node(x, y, top_body_profile(u, bio, mr) * girth, u));
+        let girth = 1.0 - 0.04 * (-((u - 0.42) / 0.18).powi(2)).exp();
+        // Narrow the head's front to a point.
+        let taper = 0.15 + 0.85 * smooth_band(0.0, 0.26, u).sqrt();
+        spine.push(pt_node(
+            x,
+            y,
+            top_body_profile(u, bio, mr) * girth * taper,
+            u,
+        ));
     }
 
     let p0 = spine[0];
@@ -2962,14 +2979,20 @@ fn render_top_frame(
         for px in 0..w {
             let (x, y) = (f64::from(px) + 0.5, f64::from(py) + 0.5);
             let (sx, sy) = match swim.course {
-                // Arc length along the lap becomes the body's length and distance from the lap
-                // becomes its width, so the whole body curves around the pond.
+                // The whale's middle rides the lap, facing along it, and its body curves gently
+                // toward the pond's center around a wider virtual circle, so wide fins keep
+                // their shape on both sides of the turn.
                 Course::Lap { angle_radians } => {
-                    let (dx, dy) = (x - center, y - center);
-                    let turn = (dy.atan2(dx) - angle_radians + PI).rem_euclid(TAU) - PI;
+                    let (sin, cos) = angle_radians.sin_cos();
+                    let (mx, my) = (center + TOP_LAP_RADIUS * cos, center + TOP_LAP_RADIUS * sin);
+                    let (rx, ry) = (x - mx, y - my);
+                    let along = rx * -sin + ry * cos;
+                    let inward = -(rx * cos + ry * sin);
+                    let bend_r = TOP_LAP_RADIUS * 1.6;
+                    let from_bend = along.hypot(bend_r - inward);
                     (
-                        scx + TOP_LAP_RADIUS * turn,
-                        scy + (TOP_LAP_RADIUS - dx.hypot(dy)),
+                        scx + bend_r * along.atan2(bend_r - inward),
+                        scy + (bend_r - from_bend),
                     )
                 }
                 Course::Hover {
@@ -3145,14 +3168,14 @@ fn render_top_sprite(
             let mut head_col = None;
 
             if g.crest_flare <= 0.18 || bio.maturity < 0.35 {
-                let nd = snout_nd(fwd, lat, 0.0, g.mr * 0.14, g.mr * 0.55, g.mr * 0.52);
+                let nd = snout_nd(fwd, lat, -g.mr * 0.15, g.mr * 0.3, g.mr * 0.4, g.mr * 0.42);
                 if nd <= 1.0 && fwd >= -g.mr * 0.10 {
                     let spotted = smooth_noise(fwd * 0.22 + 3.0, lat * 0.22, 41) > 0.56;
                     let ramp = if spotted { &coat.cream } else { &coat.belly };
                     head_col = Some(choose_shade(ramp, 0.45 + 0.45 * (1.0 - nd * 0.65), px, py));
                 }
             } else {
-                let ncf = g.mr * 0.13;
+                let ncf = 0.0;
                 let nd = snout_nd(
                     fwd,
                     lat,
@@ -3174,7 +3197,8 @@ fn render_top_sprite(
                         choose_shade(&coat.cream, 0.56 + 0.42 * (1.0 - nd * 0.8), px, py)
                     });
                 } else {
-                    let ff = g.mr * 0.26 - lat * 0.35;
+                    // Front edge of the shield: a short, sharp chevron.
+                    let ff = g.mr * 0.12 - lat * 1.6;
                     let rf = lerp(
                         -g.mr * 0.94,
                         -g.mr * 0.70,
