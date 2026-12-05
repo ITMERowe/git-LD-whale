@@ -2603,8 +2603,8 @@ struct SharkFin {
     tip_back: f64,
 }
 
-/// A front fin, drawn from a sketch: a paddle that widens from a narrow root and ends in four
-/// rounded finger lobes, which are white. It reaches out from the body, sweeping back.
+/// A front fin, drawn from a sketch: a narrow stalk opening into a round paddle with four rounded
+/// white fingers on its outer rim. It reaches out from the body, sweeping back.
 struct PaddleFin {
     root: (f64, f64),
     /// Unit vector toward the head along the body.
@@ -2632,17 +2632,14 @@ fn paddle_fins(g: &TopScene, frame_index: u32) -> [PaddleFin; 2] {
             fwd,
             out,
             reach: g.mr * 2.1,
-            root_half: g.mr * 0.32,
-            end_half: g.mr * 0.78,
+            root_half: g.mr * 0.2,
+            end_half: g.mr * 0.72,
             sweep: g.mr * (0.75 + 0.3 * beat),
         }
     })
 }
 
 impl PaddleFin {
-    /// Where the base of the fingers starts, as a share of the reach.
-    const FINGER_BASE: f64 = 0.72;
-
     fn local(&self, x: f64, y: f64) -> (f64, f64) {
         let (dx, dy) = (x - self.root.0, y - self.root.1);
         (
@@ -2651,39 +2648,45 @@ impl PaddleFin {
         )
     }
 
-    /// The fin's center line and half-width at share `s` of the reach.
-    fn center_and_half(&self, s: f64) -> (f64, f64) {
-        let center = -self.sweep * s.powf(1.3);
-        let half = self.root_half + (self.end_half - self.root_half) * smooth_step(s / 0.85);
-        (center, half)
+    /// The fin's center line along the body at distance `o` out, sweeping back.
+    fn center(&self, o: f64) -> f64 {
+        -self.sweep * (o / self.reach).clamp(0.0, 1.0).powf(1.3)
     }
 
-    /// Whether a point is inside, and if so whether it is on a finger.
+    /// Whether a point is inside, and if so whether it is on a finger. The fin is a narrow
+    /// stalk opening into a round paddle; four rounded fingers stand on the paddle's outer rim.
     fn hit(&self, x: f64, y: f64) -> Option<bool> {
         let (along, o) = self.local(x, y);
-        if o < 0.0 {
+        if o < 0.0 || o > self.reach {
             return None;
         }
-        let s = o / self.reach;
-        let (center, half) = self.center_and_half(s.min(1.0));
-        let v = (along - center) / half;
-        if v.abs() > 1.0 {
-            return None;
+        let lat = along - self.center(o);
+        let disc_o = self.reach * 0.5;
+        let disc_r = self.reach * 0.32;
+        let disc_half = self.end_half;
+        let in_disc = ((o - disc_o) / disc_r).hypot(lat / disc_half) <= 1.0;
+        let in_stalk = o <= disc_o && lat.abs() <= self.root_half;
+        let v = lat / disc_half;
+        if v.abs() < 0.97 {
+            let rim = disc_o + disc_r * (1.0 - v * v).sqrt();
+            // Four rounded fingers across the rim, each a half-ellipse.
+            let lobe = ((v + 1.0) * 2.0).fract() * 2.0 - 1.0;
+            let hump = (1.0 - lobe * lobe).max(0.0).sqrt();
+            let finger_len = self.reach - disc_o - disc_r;
+            if hump > 0.3 && o > rim - disc_r * 0.15 * hump && o <= rim + finger_len * hump {
+                return Some(true);
+            }
         }
-        // Four rounded lobes across the end, each a half-ellipse.
-        let lobe = ((v + 1.0) * 2.0).fract() * 2.0 - 1.0;
-        let hump = (1.0 - lobe * lobe).max(0.0).sqrt();
-        let end = Self::FINGER_BASE + (1.0 - Self::FINGER_BASE) * hump;
-        (s <= end).then_some(s > Self::FINGER_BASE - 0.04)
+        (in_disc || in_stalk).then_some(false)
     }
 
     fn outline_points(&self) -> Vec<(f64, f64)> {
         [0.0, 0.5, 1.0]
             .iter()
             .flat_map(|&s| {
-                let (center, half) = self.center_and_half(s);
-                [center - half, center + half].map(|along| {
-                    let o = self.reach * s;
+                let o = self.reach * s;
+                let c = self.center(o);
+                [c - self.end_half, c + self.end_half].map(|along| {
                     (
                         self.root.0 + self.fwd.0 * along + self.out.0 * o,
                         self.root.1 + self.fwd.1 * along + self.out.1 * o,
