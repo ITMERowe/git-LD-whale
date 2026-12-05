@@ -2401,31 +2401,6 @@ fn apply_pixel_outline(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32) {
     }
 }
 
-#[derive(Clone, Copy)]
-struct TopWingSample {
-    x: f64,
-    y: f64,
-    s: f64,
-    tail_half: f64,
-    head_half: f64,
-    ux: f64,
-    uy: f64,
-    tail_nx: f64,
-    tail_ny: f64,
-}
-
-struct TopWing {
-    samples: Vec<TopWingSample>,
-    bbox_pts: Vec<SpineNode>,
-}
-
-struct TopWingHit {
-    s: f64,
-    norm_lat: f64,
-    tail_frac: f64,
-    edge_dist: f64,
-}
-
 fn top_body_profile(u: f64, bio: &TulkunBiology, mr: f64) -> f64 {
     let is_calf = 1.0 - smooth_band(0.15, 0.55, bio.maturity);
     if u < 0.14 {
@@ -2445,177 +2420,6 @@ fn top_body_profile(u: f64, bio: &TulkunBiology, mr: f64) -> f64 {
     }
 }
 
-/// A top-view side fin rooted at spine position `at_u`, `size` times the base fin, beating
-/// `beat_lag` radians behind the body.
-#[allow(clippy::too_many_arguments)]
-fn build_top_wing(
-    spine: &[SpineNode],
-    bio: &TulkunBiology,
-    side: f64,
-    phase: f64,
-    scale: f64,
-    at_u: f64,
-    size: f64,
-    beat_lag: f64,
-) -> TopWing {
-    let mr = bio.max_radius * scale * size;
-    let bl = bio.body_len * scale * size;
-    let (rx, ry, root_r, _, _, f_tx, f_ty, f_nx) = spine_frame_at(spine, at_u);
-    let f_ny = f_tx;
-    let o_nx = f_nx * side;
-    let o_ny = f_ny * side;
-    let beat = (phase - beat_lag - side * 0.32).sin();
-    // Root the fin just inside the body's edge there, whatever the fin's size.
-    let (rx, ry) = (
-        rx + o_nx * (root_r * 0.8 - mr * 0.60),
-        ry + o_ny * (root_r * 0.8 - mr * 0.60),
-    );
-    let stub = ((bio.fin_stubbiness - 0.52) / 0.64).clamp(0.0, 1.0);
-    let wing_out = mr * lerp(1.85, 2.82, stub);
-    let sweep_back = bl * lerp(0.11, 0.175, stub) + mr * 0.22 * beat;
-
-    let p0 = (
-        rx + o_nx * (mr * 0.60) + f_tx * (mr * 0.06),
-        ry + o_ny * (mr * 0.60) + f_ty * (mr * 0.06),
-    );
-    let p1 = (
-        rx + o_nx * lerp(mr * 1.15, mr * 1.55, stub) + f_tx * (sweep_back * 0.14),
-        ry + o_ny * lerp(mr * 1.15, mr * 1.55, stub) + f_ty * (sweep_back * 0.14),
-    );
-    let p2 = (
-        rx + o_nx * lerp(mr * 1.55, mr * 2.30, stub) + f_tx * (sweep_back * 0.48),
-        ry + o_ny * lerp(mr * 1.55, mr * 2.30, stub) + f_ty * (sweep_back * 0.48),
-    );
-    let p3 = (
-        rx + o_nx * wing_out + f_tx * sweep_back,
-        ry + o_ny * wing_out + f_ty * sweep_back,
-    );
-
-    let steps = 28_usize;
-    let mut samples = Vec::with_capacity(steps + 1);
-    for i in 0..=steps {
-        let s = i as f64 / steps as f64;
-        let (x, y) = cubic_bezier_2d(p0, p1, p2, p3, s);
-        let arch = ((s / 0.78).clamp(0.0, 1.0) * PI).sin();
-        let gentle_scoop = (-((s - 0.66) / 0.09).powi(2)).exp() * 0.06 * stub;
-        let calf_paddle = (s.powf(0.7) * PI).sin() * 0.14 * (1.0 - stub);
-        let tail_half = mr
-            * (0.42 * (1.0 - s * 0.72) + 0.19 * arch * stub + calf_paddle - gentle_scoop)
-            * (1.0 - lerp(0.75, 0.88, stub) * s.powf(2.3));
-        let head_half = mr
-            * (0.36 * (1.0 - s).powf(1.35)
-                + 0.20 * (-((s - 0.19) / 0.045).powi(2)).exp() * stub
-                + 0.03 * (1.0 - s));
-        samples.push(TopWingSample {
-            x,
-            y,
-            s,
-            tail_half: tail_half.max(0.28),
-            head_half: head_half.max(0.22),
-            ux: 1.0,
-            uy: 0.0,
-            tail_nx: 0.0,
-            tail_ny: 1.0,
-        });
-    }
-    for i in 0..=steps {
-        let a = samples[i.saturating_sub(1)];
-        let b = samples[(i + 1).min(steps)];
-        let tx = b.x - a.x;
-        let ty = b.y - a.y;
-        let len = tx.hypot(ty).max(1.0);
-        let ux = tx / len;
-        let uy = ty / len;
-        let mut nx = -uy;
-        let mut ny = ux;
-        if nx * f_tx + ny * f_ty < 0.0 {
-            nx = -nx;
-            ny = -ny;
-        }
-        samples[i].ux = ux;
-        samples[i].uy = uy;
-        samples[i].tail_nx = nx;
-        samples[i].tail_ny = ny;
-    }
-    let mut bbox_pts = Vec::with_capacity(samples.len() * 2);
-    for smp in &samples {
-        bbox_pts.push(pt_node(
-            smp.x + smp.tail_nx * smp.tail_half,
-            smp.y + smp.tail_ny * smp.tail_half,
-            1.0,
-            smp.s,
-        ));
-        bbox_pts.push(pt_node(
-            smp.x - smp.tail_nx * smp.head_half,
-            smp.y - smp.tail_ny * smp.head_half,
-            1.0,
-            smp.s,
-        ));
-    }
-    TopWing { samples, bbox_pts }
-}
-
-fn sample_top_wing(wing: &TopWing, sx: f64, sy: f64) -> Option<TopWingHit> {
-    let mut best_dist2 = f64::INFINITY;
-    let mut hit = None;
-    for win in wing.samples.windows(2) {
-        let a = win[0];
-        let b = win[1];
-        let vx = b.x - a.x;
-        let vy = b.y - a.y;
-        let l2 = vx * vx + vy * vy;
-        let t = if l2 > 1e-8 {
-            (((sx - a.x) * vx + (sy - a.y) * vy) / l2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let cx = a.x + vx * t;
-        let cy = a.y + vy * t;
-        let dx = sx - cx;
-        let dy = sy - cy;
-        let d2 = dx * dx + dy * dy;
-        let tail_half = lerp(a.tail_half, b.tail_half, t);
-        let head_half = lerp(a.head_half, b.head_half, t);
-        let max_span = tail_half.max(head_half);
-        if d2 > max_span * max_span * 1.32 {
-            continue;
-        }
-        let tnx = lerp(a.tail_nx, b.tail_nx, t);
-        let tny = lerp(a.tail_ny, b.tail_ny, t);
-        let tlen = tnx.hypot(tny).max(1.0);
-        let signed_lat = dx * (tnx / tlen) + dy * (tny / tlen);
-        let half_span = if signed_lat >= 0.0 {
-            tail_half
-        } else {
-            head_half
-        };
-        let ux = lerp(a.ux, b.ux, t);
-        let uy = lerp(a.uy, b.uy, t);
-        let along = (dx * ux + dy * uy).abs();
-        let s = lerp(a.s, b.s, t);
-        let end_cap = if s > 0.96 || s < 0.04 {
-            half_span
-        } else {
-            999.0
-        };
-        if signed_lat.abs() <= half_span && along <= end_cap && d2 < best_dist2 {
-            best_dist2 = d2;
-            let tail_frac = if signed_lat >= 0.0 {
-                signed_lat / tail_half
-            } else {
-                -(signed_lat.abs() / head_half)
-            };
-            hit = Some(TopWingHit {
-                s,
-                norm_lat: signed_lat / half_span,
-                tail_frac,
-                edge_dist: half_span - signed_lat.abs(),
-            });
-        }
-    }
-    hit
-}
-
 struct TopScene {
     spine: Vec<SpineNode>,
     hx: f64,
@@ -2632,7 +2436,6 @@ struct TopScene {
     spike_chains: Vec<Vec<SpineNode>>,
     aux_paddles: Vec<Vec<SpineNode>>,
     kuru_whips: Vec<Vec<SpineNode>>,
-    wings: Vec<TopWing>,
 }
 
 /// The top-view tail, drawn from a sketch: a narrow stem off the tail tip, shoulders sloping out
@@ -2798,6 +2601,123 @@ struct SharkFin {
     /// How far the tip reaches out, and how far behind the root's middle it sits.
     reach: f64,
     tip_back: f64,
+}
+
+/// A front fin, drawn from a sketch: a paddle that widens from a narrow root and ends in four
+/// rounded finger lobes, which are white. It reaches out from the body, sweeping back.
+struct PaddleFin {
+    root: (f64, f64),
+    /// Unit vector toward the head along the body.
+    fwd: (f64, f64),
+    /// Unit vector out from the body on this fin's side.
+    out: (f64, f64),
+    reach: f64,
+    root_half: f64,
+    end_half: f64,
+    /// How far behind the root the fin's center line is at the end of its reach.
+    sweep: f64,
+}
+
+/// The front pair, rooted a third of the way back, flapping with the swim.
+fn paddle_fins(g: &TopScene, frame_index: u32) -> [PaddleFin; 2] {
+    let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
+    let (x, y, r, _, _, tx, ty, _) = spine_frame_at(&g.spine, 0.35);
+    // The spine runs head to tail, so its tangent points back.
+    let fwd = (-tx, -ty);
+    [-1.0_f64, 1.0].map(|side| {
+        let out = (-ty * side, tx * side);
+        let beat = (phase - side * 0.32).sin();
+        PaddleFin {
+            root: (x + out.0 * r * 0.7, y + out.1 * r * 0.7),
+            fwd,
+            out,
+            reach: g.mr * 2.1,
+            root_half: g.mr * 0.32,
+            end_half: g.mr * 0.78,
+            sweep: g.mr * (0.75 + 0.3 * beat),
+        }
+    })
+}
+
+impl PaddleFin {
+    /// Where the base of the fingers starts, as a share of the reach.
+    const FINGER_BASE: f64 = 0.72;
+
+    fn local(&self, x: f64, y: f64) -> (f64, f64) {
+        let (dx, dy) = (x - self.root.0, y - self.root.1);
+        (
+            dx * self.fwd.0 + dy * self.fwd.1,
+            dx * self.out.0 + dy * self.out.1,
+        )
+    }
+
+    /// The fin's center line and half-width at share `s` of the reach.
+    fn center_and_half(&self, s: f64) -> (f64, f64) {
+        let center = -self.sweep * s.powf(1.3);
+        let half = self.root_half + (self.end_half - self.root_half) * smooth_step(s / 0.85);
+        (center, half)
+    }
+
+    /// Whether a point is inside, and if so whether it is on a finger.
+    fn hit(&self, x: f64, y: f64) -> Option<bool> {
+        let (along, o) = self.local(x, y);
+        if o < 0.0 {
+            return None;
+        }
+        let s = o / self.reach;
+        let (center, half) = self.center_and_half(s.min(1.0));
+        let v = (along - center) / half;
+        if v.abs() > 1.0 {
+            return None;
+        }
+        // Four rounded lobes across the end, each a half-ellipse.
+        let lobe = ((v + 1.0) * 2.0).fract() * 2.0 - 1.0;
+        let hump = (1.0 - lobe * lobe).max(0.0).sqrt();
+        let end = Self::FINGER_BASE + (1.0 - Self::FINGER_BASE) * hump;
+        (s <= end).then_some(s > Self::FINGER_BASE - 0.04)
+    }
+
+    fn outline_points(&self) -> Vec<(f64, f64)> {
+        [0.0, 0.5, 1.0]
+            .iter()
+            .flat_map(|&s| {
+                let (center, half) = self.center_and_half(s);
+                [center - half, center + half].map(|along| {
+                    let o = self.reach * s;
+                    (
+                        self.root.0 + self.fwd.0 * along + self.out.0 * o,
+                        self.root.1 + self.fwd.1 * along + self.out.1 * o,
+                    )
+                })
+            })
+            .collect()
+    }
+}
+
+/// Paint a front fin behind the body: body-colored, white fingers.
+fn paint_paddle_fin(
+    rgba_pixels: &mut [[u8; 4]],
+    w: u32,
+    h: u32,
+    fin: &PaddleFin,
+    ramp: &ShadeRamp,
+    fingers: &ShadeRamp,
+) {
+    for py in 1..h - 1 {
+        for px in 1..w - 1 {
+            let idx = (py * w + px) as usize;
+            if rgba_pixels[idx][3] != 0 {
+                continue;
+            }
+            if let Some(on_finger) = fin.hit(f64::from(px) + 0.5, f64::from(py) + 0.5) {
+                rgba_pixels[idx] = if on_finger {
+                    choose_shade(fingers, 0.9, px, py)
+                } else {
+                    choose_shade(ramp, 0.4, px, py)
+                };
+            }
+        }
+    }
 }
 
 /// A pair of dorsal fins on the upper shoulders of the back, mirrored, each angled about 40
@@ -2992,12 +2912,6 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
         }
     }
 
-    // Large main fins up front; the back pair is drawn separately (see `shark_fins`).
-    let wings = vec![
-        build_top_wing(&spine, bio, -1.0, phase, sc, 0.35, 1.3, 0.0),
-        build_top_wing(&spine, bio, 1.0, phase, sc, 0.35, 1.3, 0.0),
-    ];
-
     TopScene {
         spine,
         hx: p0.x,
@@ -3014,7 +2928,6 @@ fn build_top_scene(bio: &TulkunBiology, frame_index: u32, sc: f64) -> TopScene {
         spike_chains,
         aux_paddles,
         kuru_whips,
-        wings,
     }
 }
 
@@ -3158,9 +3071,9 @@ fn render_top_sprite(
                 expand(p.x, p.y, p.r);
             }
         }
-        for wing in &g0.wings {
-            for p in &wing.bbox_pts {
-                expand(p.x, p.y, p.r);
+        for fin in paddle_fins(&g0, f_idx) {
+            for (x, y) in fin.outline_points() {
+                expand(x, y, 1.0);
             }
         }
         for (x, y) in fork_tail(&g0, f_idx).outline_points() {
@@ -3202,12 +3115,6 @@ fn render_top_sprite(
         for p in kw {
             p.x += off_x;
             p.y += off_y;
-        }
-    }
-    for wing in &mut g.wings {
-        for smp in &mut wing.samples {
-            smp.x += off_x;
-            smp.y += off_y;
         }
     }
 
@@ -3357,52 +3264,7 @@ fn render_top_sprite(
                 continue;
             }
 
-            // 3. Sculpted pectoral scythe-wings
             let mut painted = false;
-            for wing in &g.wings {
-                if let Some(wh) = sample_top_wing(wing, sx, sy) {
-                    if is_calf {
-                        let light_part =
-                            wh.tail_frac > 0.38 || (wh.s > 0.78 && wh.tail_frac > -0.1);
-                        let ramp = if light_part { &coat.cream } else { &coat.belly };
-                        rgba_pixels[p_idx] =
-                            choose_shade(ramp, 0.35 + 0.45 * (1.0 - wh.norm_lat.abs()), px, py);
-                    } else {
-                        let iw = (wh.s < 0.65
-                            && wh.tail_frac > lerp(0.85, 0.26, smooth_band(0.08, 0.16, wh.s)))
-                            || (wh.s >= 0.65 && wh.tail_frac > -0.4);
-                        let cf = wh.s > 0.16
-                            && wh.s < 0.63
-                            && wh.tail_frac > 0.14
-                            && wh.tail_frac < 0.78
-                            && (wh.s * 52.0 - wh.tail_frac.max(0.0) * 4.2).sin() > 0.15;
-                        let (ramp, mut br) = if iw && !cf {
-                            let tip_boost = if wh.s > 0.66 { 0.14 } else { 0.0 };
-                            (
-                                &coat.cream,
-                                0.56 + 0.4 * wh.tail_frac.clamp(0.0, 1.0) + tip_boost,
-                            )
-                        } else {
-                            let b_val = if cf {
-                                0.18
-                            } else {
-                                0.20 + 0.30 * (1.0 - wh.norm_lat.abs()) + 0.14 * (1.0 - wh.s)
-                            };
-                            (&coat.armor, b_val)
-                        };
-                        if wh.edge_dist < 0.85 && !iw {
-                            br *= 0.72;
-                        }
-                        rgba_pixels[p_idx] = choose_shade(ramp, br, px, py);
-                    }
-                    painted = true;
-                    break;
-                }
-            }
-            if painted {
-                continue;
-            }
-
             // 4. Calf opercular paddles, adult dorsal spikes, kuru whips
             for ap in &g.aux_paddles {
                 if let Some(h_hit) = sample_chain(ap, sx, sy) {
@@ -3447,6 +3309,9 @@ fn render_top_sprite(
     }
 
     let tail_ramp = if is_calf { &coat.belly } else { &coat.armor };
+    for fin in paddle_fins(&g, frame_index) {
+        paint_paddle_fin(&mut rgba_pixels, w, h, &fin, tail_ramp, &coat.cream);
+    }
     for fin in shark_fins(&g, frame_index) {
         paint_shark_fin(&mut rgba_pixels, w, h, &fin, &coat.cream);
     }
