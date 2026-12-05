@@ -1,7 +1,7 @@
 //! A battle-menu overlay over the bottom of the top-view whale, so the whale swims behind it:
 //! a status panel (name, level as the whale's stage, HP as days with contributions, EXP toward
 //! the next stage) and a move panel listing the repos committed to most. The cursor steps
-//! through the moves; beside them are the selected repo's branch count and language.
+//! through the moves; beside them are the selected repo's commit count and language.
 
 use fontdue::{Font, FontSettings};
 
@@ -346,14 +346,14 @@ fn draw_overlay(
         }
     }
 
-    // The selected repo's branch count and language.
+    // The selected repo's commit count and language.
     card(&mut cv, at(444.0, 482.0, 588.0, 588.0), s, [10.0; 4]);
-    tag(&mut cv, font, SMALL * s, 462.0 * s, 512.0 * s, "BRANCHES");
-    let branches = snapshot
+    tag(&mut cv, font, SMALL * s, 462.0 * s, 512.0 * s, "COMMITS");
+    let commits = snapshot
         .top_repos
         .get(selected)
-        .map_or("-".to_owned(), |r| r.branches.to_string());
-    right(&mut cv, font, BIG * s, 570.0 * s, 544.0 * s, &branches, INK);
+        .map_or("-".to_owned(), |r| r.total_commits.to_string());
+    right(&mut cv, font, BIG * s, 570.0 * s, 544.0 * s, &commits, INK);
     let (lang, color) = snapshot
         .top_repos
         .get(selected)

@@ -33,8 +33,14 @@ query($login: String!) {
       commitContributionsByRepository(maxRepositories: 4) {
         repository {
           name
-          refs(refPrefix: "refs/heads/") {
-            totalCount
+          defaultBranchRef {
+            target {
+              ... on Commit {
+                history {
+                  totalCount
+                }
+              }
+            }
           }
           primaryLanguage {
             name
@@ -214,9 +220,8 @@ fn parse_graphql_snapshot(
                             .and_then(|c| c.get("totalCount"))
                             .and_then(Value::as_u64)
                             .unwrap_or(0) as u32,
-                        branches: repo
-                            .get("refs")
-                            .and_then(|r| r.get("totalCount"))
+                        total_commits: repo
+                            .pointer("/defaultBranchRef/target/history/totalCount")
                             .and_then(Value::as_u64)
                             .unwrap_or(0) as u32,
                     })

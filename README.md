@@ -27,7 +27,7 @@ A pixel-art whale for your GitHub profile README. It swims laps of a square pond
 | HP | Days with at least one contribution, out of the days so far this year |
 | EXP | Progress toward the next stage |
 | Moves | The 4 repos you committed to most; the cursor steps through them |
-| BRANCHES | Branches in the selected repo |
+| COMMITS | Commits on the selected repo's default branch |
 | Bottom right | The selected repo's main language |
 
 **The languages card** shows your top 5 languages by how many of your repos use each, as a bar and a legend.

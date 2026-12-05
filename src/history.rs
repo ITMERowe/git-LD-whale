@@ -34,9 +34,9 @@ pub struct RepoCommits {
     pub hex_color: String,
     /// The user's commits to it in the window.
     pub commits: u32,
-    /// Branches in the repository.
+    /// All commits on the repository's default branch, by anyone.
     #[serde(default)]
-    pub branches: u32,
+    pub total_commits: u32,
 }
 
 /// One day of GitHub contribution activity.
