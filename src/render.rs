@@ -2653,11 +2653,14 @@ struct ForkTail {
 fn fork_tail(g: &TopScene, frame_index: u32) -> ForkTail {
     let phase = (f64::from(frame_index % LOOP_FRAME_COUNT) / f64::from(LOOP_FRAME_COUNT)) * TAU;
     let last = g.spine.len() - 1;
-    let tip = g.spine[last];
-    let (bx, by) = (tip.x - g.spine[last - 6].x, tip.y - g.spine[last - 6].y);
+    // Rooted a fifth of the way up from the tail tip; paint_fork_tail drops the thin tail stock
+    // behind the root, so the fork sits close to the body.
+    let root = last - 8;
+    let tip = g.spine[root];
+    let (bx, by) = (tip.x - g.spine[root - 6].x, tip.y - g.spine[root - 6].y);
     let bl = bx.hypot(by).max(1.0);
     let back = (bx / bl, by / bl);
-    let body_len = (g.spine[0].x - tip.x).abs().max(1.0);
+    let body_len = (g.spine[0].x - g.spine[last].x).abs().max(1.0);
     ForkTail {
         tip: (tip.x, tip.y),
         back,
@@ -2755,24 +2758,21 @@ impl ForkTail {
     }
 }
 
-/// Paint the tail only where nothing is drawn yet, so it sits behind the body.
-fn paint_fork_tail(
-    rgba_pixels: &mut [[u8; 4]],
-    w: u32,
-    h: u32,
-    tail: &ForkTail,
-    coat: &TulkunCoat,
-) {
+/// Paint the tail in the body's colors, replacing the thin tail stock behind its root.
+fn paint_fork_tail(rgba_pixels: &mut [[u8; 4]], w: u32, h: u32, tail: &ForkTail, ramp: &ShadeRamp) {
     for py in 1..h - 1 {
         for px in 1..w - 1 {
             let idx = (py * w + px) as usize;
-            if rgba_pixels[idx][3] != 0 {
+            let (x, y) = (f64::from(px) + 0.5, f64::from(py) + 0.5);
+            let (a, l) = tail.local(x, y);
+            if a < 0.0 || a > tail.len {
                 continue;
             }
-            let (x, y) = (f64::from(px) + 0.5, f64::from(py) + 0.5);
-            if tail.contains(x, y) {
-                let (a, _) = tail.local(x, y);
-                rgba_pixels[idx] = choose_shade(&coat.belly, 0.6 - 0.25 * (a / tail.len), px, py);
+            if tail.contains_local(a, l) {
+                let shade = 0.46 - 0.2 * (a / tail.len) - 0.08 * (l / (tail.mr * 1.25)).abs();
+                rgba_pixels[idx] = choose_shade(ramp, shade, px, py);
+            } else if a < tail.len * 0.5 && (l + tail.wave(a)).abs() < tail.mr * 0.7 {
+                rgba_pixels[idx] = [0; 4];
             }
         }
     }
@@ -3340,7 +3340,14 @@ fn render_top_sprite(
         }
     }
 
-    paint_fork_tail(&mut rgba_pixels, w, h, &fork_tail(&g, frame_index), coat);
+    let tail_ramp = if is_calf { &coat.belly } else { &coat.armor };
+    paint_fork_tail(
+        &mut rgba_pixels,
+        w,
+        h,
+        &fork_tail(&g, frame_index),
+        tail_ramp,
+    );
     apply_pixel_outline(&mut rgba_pixels, w, h);
 
     TulkunFrame {
